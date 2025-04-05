@@ -10,6 +10,7 @@ import { registerPostTools } from './tools/post-tools.js';
 import { registerPageTools } from './tools/page-tools.js';
 import { registerMediaTools } from './tools/media-tools.js';
 import { registerUserTools } from './tools/user-tools.js';
+import { registerRoleTools } from './tools/role-tools.js';
 import { registerTaxonomyTools } from './tools/taxonomy-tools.js';
 import { registerCustomPostTypesTools } from './tools/custom-post-types-tools.js';
 import fs from 'fs-extra';
@@ -126,6 +127,11 @@ export class WordPressMcpServer {
     
     // Register user management tools
     registerUserTools(this.server, {
+      siteManager
+    });
+    
+    // Register role management tools
+    registerRoleTools(this.server, {
       siteManager
     });
     

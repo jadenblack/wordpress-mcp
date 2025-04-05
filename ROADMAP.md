@@ -94,7 +94,7 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 ### Phase 4: User Management
 
 - [x] Implement user management
-- [ ] Implement role management
+- [x] Implement role management
 - [x] Create user management tools
 - [ ] Add comprehensive testing for user management
 
@@ -174,7 +174,7 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 ### Milestone 4: User Management
 
 - [x] User management
-- [ ] Role management
+- [x] Role management
 - [x] User management tools
 - [x] Documentation
 - [ ] Testing
@@ -214,10 +214,10 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 - ✅ Custom post types support
 - ✅ Content management tools
 
-### v0.4.0 - User Management (Partially Completed)
+### v0.4.0 - User Management (Completed)
 
 - ✅ User management
-- ❌ Role management
+- ✅ Role management
 - ✅ User management tools
 
 ### v0.5.0 - Advanced Features
