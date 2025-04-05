@@ -13,6 +13,8 @@ import { registerUserTools } from './tools/user-tools.js';
 import { registerRoleTools } from './tools/role-tools.js';
 import { registerTaxonomyTools } from './tools/taxonomy-tools.js';
 import { registerCustomPostTypesTools } from './tools/custom-post-types-tools.js';
+import { registerPluginTools } from './tools/plugin-tools.js';
+import { registerThemeTools } from './tools/theme-tools.js';
 import fs from 'fs-extra';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -142,6 +144,16 @@ export class WordPressMcpServer {
     
     // Register custom post types management tools
     registerCustomPostTypesTools(this.server, {
+      siteManager
+    });
+    
+    // Register plugin management tools
+    registerPluginTools(this.server, {
+      siteManager
+    });
+    
+    // Register theme management tools
+    registerThemeTools(this.server, {
       siteManager
     });
     

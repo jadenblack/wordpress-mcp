@@ -20,7 +20,6 @@ import express from 'express';
 import bodyParser from 'body-parser';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { WordPressMcpServer } from './server.js';
-import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Start an SSE server for the WordPress MCP Server
@@ -34,14 +33,24 @@ export function startSseServer(options = {}) {
 
   const app = express();
 
-  // Don't use body-parser for the /message endpoint
-  // Only parse JSON for other routes
+  // Only parse JSON for routes other than /message
   app.use((req, res, next) => {
     if (req.path !== '/message') {
-      bodyParser.json()(req, res, next);
+      bodyParser.json({
+        strict: false // Allow more flexible JSON parsing
+      })(req, res, next);
     } else {
       next();
     }
+  });
+  
+  // Add error handling for JSON parsing
+  app.use((err, req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+      console.error('[SSE] JSON parse error:', err.message);
+      return res.status(400).json({ error: 'Invalid JSON in request body' });
+    }
+    next(err);
   });
 
   // Store active connections
@@ -58,8 +67,10 @@ export function startSseServer(options = {}) {
     // Create a new server instance for this connection
     const server = new WordPressMcpServer({ configPath });
     
-    // Create SSE transport - let it handle the headers
+    // Create SSE transport - let it handle everything
     const transport = new SSEServerTransport(`/message?sessionId=${sessionId}`, res);
+    
+    console.error('[SSE] Transport created, connecting server...');
     
     // Store the connection
     connections.set(sessionId, { server, transport, res });
@@ -78,37 +89,56 @@ export function startSseServer(options = {}) {
 
     try {
       // Connect the server to the transport
-      // This will set up the headers and start the SSE connection
       await server.connect(transport);
+      console.error(`[SSE] Server connected to transport for session: ${sessionId}`);
     } catch (error) {
       console.error('[SSE] Error connecting server to transport:', error);
+      connections.delete(sessionId);
+      
+      // Don't try to send a response if headers are already sent
       if (!res.headersSent) {
         res.status(500).send('Error establishing SSE connection');
-      } else {
-        res.end();
       }
-      connections.delete(sessionId);
     }
   });
 
   // Set up message endpoint for client-to-server communication
   app.post('/message', async (req, res) => {
+    // Extract the session ID from the query parameter
     const sessionId = req.query.sessionId;
+    
+    // If the sessionId contains additional parameters, extract just the ID
+    const cleanSessionId = typeof sessionId === 'string' 
+      ? sessionId.split('?')[0].split('&')[0]
+      : sessionId;
+    
     console.error(`[SSE] Received message for session: ${sessionId}`);
+    console.error(`[SSE] Parsed session ID: ${cleanSessionId}`);
     
-    if (!sessionId || !connections.has(sessionId)) {
-      return res.status(400).json({ error: 'Invalid or expired session' });
-    }
-    
-    const { transport } = connections.get(sessionId);
-
     try {
+      // Find the connection
+      if (!connections.has(cleanSessionId)) {
+        console.error(`[SSE] Session ID not found: ${cleanSessionId}`);
+        console.error(`[SSE] Known sessions: ${Array.from(connections.keys()).join(', ')}`);
+        return res.status(400).json({ error: 'Invalid or expired session' });
+      }
+      
+      const connection = connections.get(cleanSessionId);
+      const { transport } = connection;
+
       console.error('[SSE] Calling handlePostMessage');
       await transport.handlePostMessage(req, res);
       console.error('[SSE] handlePostMessage completed successfully');
     } catch (error) {
       console.error('[SSE] Error handling message:', error);
-      // Don't send a response here as handlePostMessage will handle it
+      
+      // If headers haven't been sent yet, send an error response
+      if (!res.headersSent) {
+        res.status(500).json({ 
+          error: 'Error processing request',
+          message: error.message
+        });
+      }
     }
   });
 

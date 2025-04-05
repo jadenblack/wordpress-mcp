@@ -103,8 +103,8 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 - [ ] Implement caching
 - [ ] Add support for webhooks
 - [ ] Implement batch operations
-- [ ] Add support for WordPress plugins
-- [ ] Implement theme management
+- [x] Add support for WordPress plugins
+- [x] Implement theme management
 - [ ] Create advanced tools for site administration
 - [ ] Add comprehensive testing for advanced features
 
@@ -184,10 +184,10 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 - [ ] Caching
 - [ ] Webhooks
 - [ ] Batch operations
-- [ ] Plugin management
-- [ ] Theme management
+- [x] Plugin management
+- [x] Theme management
 - [ ] Advanced tools
-- [ ] Documentation
+- [x] Documentation
 - [ ] Testing
 
 ## Release Planning
@@ -220,14 +220,14 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 - ✅ Role management
 - ✅ User management tools
 
-### v0.5.0 - Advanced Features
+### v0.5.0 - Advanced Features (Partially Completed)
 
-- Caching
-- Webhooks
-- Batch operations
-- Plugin management
-- Theme management
-- Advanced tools
+- ❌ Caching
+- ❌ Webhooks
+- ❌ Batch operations
+- ✅ Plugin management
+- ✅ Theme management
+- ❌ Advanced tools
 
 ### v1.0.0 - Production Release
 

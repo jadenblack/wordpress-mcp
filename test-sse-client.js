@@ -27,7 +27,7 @@ const argv = minimist(process.argv.slice(2), {
 async function testSseServer(baseUrl, tool, params = {}) {
   console.log(`Testing SSE server at ${baseUrl}`);
   console.log(`Calling tool: ${tool}`);
-  console.log(`Params:`, params);
+  console.log('Params:', params);
   
   // Connect to SSE endpoint
   const eventSource = new EventSource(`${baseUrl}/sse`);
@@ -56,9 +56,30 @@ async function testSseServer(baseUrl, tool, params = {}) {
       // The event.data is just a path, not a complete URL
       // Extract session ID directly from the path
       const urlPath = event.data;
-      const sessionIdMatch = urlPath.match(/sessionId=([^&]+)/);
-      if (sessionIdMatch && sessionIdMatch[1]) {
-        sessionId = sessionIdMatch[1];
+      
+      // More robust session ID extraction
+      // Use URL to parse the path and extract the sessionId parameter
+      // This handles cases where the URL might be malformed
+      let extractedSessionId;
+      
+      try {
+        // Try to parse as a URL path with parameters
+        const url = new URL(urlPath, 'http://example.com');
+        extractedSessionId = url.searchParams.get('sessionId');
+      } catch (urlError) {
+        // If URL parsing fails, fall back to regex extraction
+        console.log('URL parsing failed, falling back to regex extraction');
+        
+        // Extract the last sessionId parameter in case there are multiple
+        const matches = Array.from(urlPath.matchAll(/sessionId=([^&?]+)/g));
+        if (matches.length > 0) {
+          // Use the last match if there are multiple
+          extractedSessionId = matches[matches.length - 1][1];
+        }
+      }
+      
+      if (extractedSessionId) {
+        sessionId = extractedSessionId;
         console.log('Session ID:', sessionId);
       } else {
         console.error('Could not extract session ID from path:', urlPath);

@@ -215,13 +215,24 @@ export function registerUserTools(server, options) {
   
   // Register the tools with the server
   server.setRequestHandler(ListToolsRequestSchema, async (request) => {
-    // Get existing tools
-    const response = await request.next();
-    
-    // Add our tools
-    response.tools = [...(response.tools || []), ...tools];
-    
-    return response;
+    try {
+      // Get existing tools
+      let response;
+      if (typeof request.next === 'function') {
+        response = await request.next();
+      } else {
+        // If request.next is not available, create a default response
+        response = { tools: [] };
+      }
+      
+      // Add our tools
+      response.tools = [...(response.tools || []), ...tools];
+      
+      return response;
+    } catch (error) {
+      console.error('[ListTools] Error:', error);
+      return { tools };
+    }
   });
   
   // Handle tool calls
@@ -231,7 +242,24 @@ export function registerUserTools(server, options) {
     // Check if this is one of our tools
     const tool = tools.find(t => t.name === name);
     if (!tool) {
-      return request.next();
+      // If this is not one of our tools, pass to the next handler if available
+      if (typeof request.next === 'function') {
+        return request.next();
+      } else {
+        // If request.next is not available, return an error
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: `Unknown tool: ${name}`
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
+      }
     }
     
     console.error(`[Tool:${name}] Executing with args:`, args);

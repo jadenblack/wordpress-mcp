@@ -255,291 +255,291 @@ export function registerCustomPostTypesTools(server, options) {
     
     // Handle custom post types tools
     switch (name) {
-      case 'list_post_types': {
-        console.error(`[Tool:${name}] Listing post types for site ${site.name}`);
+    case 'list_post_types': {
+      console.error(`[Tool:${name}] Listing post types for site ${site.name}`);
         
-        try {
-          const response = await client.get('/wp/v2/types');
+      try {
+        const response = await client.get('/wp/v2/types');
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  postTypes: response.data
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          console.error(`[Tool:${name}] Error:`, error);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                postTypes: response.data
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error(`[Tool:${name}] Error:`, error);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message,
-                  code: error.code
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message,
+                code: error.code
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    }
       
-      case 'get_post_type': {
-        console.error(`[Tool:${name}] Getting post type ${args.slug} for site ${site.name}`);
+    case 'get_post_type': {
+      console.error(`[Tool:${name}] Getting post type ${args.slug} for site ${site.name}`);
         
-        try {
-          const response = await client.get(`/wp/v2/types/${args.slug}`);
+      try {
+        const response = await client.get(`/wp/v2/types/${args.slug}`);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  postType: response.data
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          console.error(`[Tool:${name}] Error:`, error);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                postType: response.data
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error(`[Tool:${name}] Error:`, error);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message,
-                  code: error.code
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message,
+                code: error.code
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    }
       
-      case 'list_custom_posts': {
-        console.error(`[Tool:${name}] Listing ${args.postType} posts for site ${site.name}`);
+    case 'list_custom_posts': {
+      console.error(`[Tool:${name}] Listing ${args.postType} posts for site ${site.name}`);
         
-        try {
-          const params = {
-            page: args.page || 1,
-            per_page: args.perPage || 10
-          };
+      try {
+        const params = {
+          page: args.page || 1,
+          per_page: args.perPage || 10
+        };
           
-          if (args.search) params.search = args.search;
-          if (args.status) params.status = args.status;
+        if (args.search) params.search = args.search;
+        if (args.status) params.status = args.status;
           
-          const response = await client.get(`/wp/v2/${args.postType}`, { params });
+        const response = await client.get(`/wp/v2/${args.postType}`, { params });
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  posts: response.data,
-                  total: parseInt(response.headers['x-wp-total'] || '0'),
-                  totalPages: parseInt(response.headers['x-wp-totalpages'] || '0')
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          console.error(`[Tool:${name}] Error:`, error);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                posts: response.data,
+                total: parseInt(response.headers['x-wp-total'] || '0'),
+                totalPages: parseInt(response.headers['x-wp-totalpages'] || '0')
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error(`[Tool:${name}] Error:`, error);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message,
-                  code: error.code
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message,
+                code: error.code
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    }
       
-      case 'get_custom_post': {
-        console.error(`[Tool:${name}] Getting ${args.postType} post ${args.id} for site ${site.name}`);
+    case 'get_custom_post': {
+      console.error(`[Tool:${name}] Getting ${args.postType} post ${args.id} for site ${site.name}`);
         
-        try {
-          const response = await client.get(`/wp/v2/${args.postType}/${args.id}`);
+      try {
+        const response = await client.get(`/wp/v2/${args.postType}/${args.id}`);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  post: response.data
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          console.error(`[Tool:${name}] Error:`, error);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                post: response.data
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error(`[Tool:${name}] Error:`, error);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message,
-                  code: error.code
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message,
+                code: error.code
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    }
       
-      case 'create_custom_post': {
-        console.error(`[Tool:${name}] Creating ${args.postType} post for site ${site.name}`);
+    case 'create_custom_post': {
+      console.error(`[Tool:${name}] Creating ${args.postType} post for site ${site.name}`);
         
-        try {
-          const data = {
-            title: args.title,
-            content: args.content,
-            status: args.status || 'draft'
-          };
+      try {
+        const data = {
+          title: args.title,
+          content: args.content,
+          status: args.status || 'draft'
+        };
           
-          if (args.excerpt) data.excerpt = args.excerpt;
-          if (args.meta) data.meta = args.meta;
+        if (args.excerpt) data.excerpt = args.excerpt;
+        if (args.meta) data.meta = args.meta;
           
-          const response = await client.post(`/wp/v2/${args.postType}`, data);
+        const response = await client.post(`/wp/v2/${args.postType}`, data);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  post: response.data
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          console.error(`[Tool:${name}] Error:`, error);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                post: response.data
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error(`[Tool:${name}] Error:`, error);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message,
-                  code: error.code
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message,
+                code: error.code
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    }
       
-      case 'update_custom_post': {
-        console.error(`[Tool:${name}] Updating ${args.postType} post ${args.id} for site ${site.name}`);
+    case 'update_custom_post': {
+      console.error(`[Tool:${name}] Updating ${args.postType} post ${args.id} for site ${site.name}`);
         
-        try {
-          const data = {};
+      try {
+        const data = {};
           
-          if (args.title) data.title = args.title;
-          if (args.content) data.content = args.content;
-          if (args.excerpt) data.excerpt = args.excerpt;
-          if (args.status) data.status = args.status;
-          if (args.meta) data.meta = args.meta;
+        if (args.title) data.title = args.title;
+        if (args.content) data.content = args.content;
+        if (args.excerpt) data.excerpt = args.excerpt;
+        if (args.status) data.status = args.status;
+        if (args.meta) data.meta = args.meta;
           
-          const response = await client.put(`/wp/v2/${args.postType}/${args.id}`, data);
+        const response = await client.put(`/wp/v2/${args.postType}/${args.id}`, data);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  post: response.data
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          console.error(`[Tool:${name}] Error:`, error);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                post: response.data
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error(`[Tool:${name}] Error:`, error);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message,
-                  code: error.code
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message,
+                code: error.code
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    }
       
-      case 'delete_custom_post': {
-        console.error(`[Tool:${name}] Deleting ${args.postType} post ${args.id} for site ${site.name}`);
+    case 'delete_custom_post': {
+      console.error(`[Tool:${name}] Deleting ${args.postType} post ${args.id} for site ${site.name}`);
         
-        try {
-          const params = {};
-          if (args.force) params.force = true;
+      try {
+        const params = {};
+        if (args.force) params.force = true;
           
-          const response = await client.delete(`/wp/v2/${args.postType}/${args.id}`, { params });
+        const response = await client.delete(`/wp/v2/${args.postType}/${args.id}`, { params });
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  post: response.data
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          console.error(`[Tool:${name}] Error:`, error);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                post: response.data
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error(`[Tool:${name}] Error:`, error);
           
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message,
-                  code: error.code
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message,
+                code: error.code
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    }
       
-      default:
-        // If this tool name is not handled here, return null to let other handlers process it
-        return null;
+    default:
+      // If this tool name is not handled here, return null to let other handlers process it
+      return null;
     }
   });
 }
