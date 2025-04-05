@@ -362,7 +362,7 @@ export function registerSiteTools(server, options) {
               type: 'text',
               text: JSON.stringify({
                 status: 'success',
-                message: `Site removed successfully`
+                message: 'Site removed successfully'
               }, null, 2)
             }
           ]
@@ -521,4 +521,7 @@ export function registerSiteTools(server, options) {
       };
     }
   });
+  
+  // Return the site manager for use by other tools
+  return siteManager;
 }

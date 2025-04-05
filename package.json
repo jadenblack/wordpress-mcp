@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node index.js",
     "start:sse": "node index.js --transport=sse --port=3000",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:simple": "node test.js"
   },
   "keywords": [
     "mcp",

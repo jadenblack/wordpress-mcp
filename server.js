@@ -6,6 +6,10 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { registerTestTools } from './tools/test-tools.js';
 import { registerSiteTools } from './tools/site-tools.js';
+import { registerPostTools } from './tools/post-tools.js';
+import { registerPageTools } from './tools/page-tools.js';
+import { registerMediaTools } from './tools/media-tools.js';
+import { registerUserTools } from './tools/user-tools.js';
 import fs from 'fs-extra';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -99,12 +103,32 @@ export class WordPressMcpServer {
     registerTestTools(this.server);
     
     // Register site management tools
-    registerSiteTools(this.server, {
+    const siteManager = registerSiteTools(this.server, {
       configPath: this.configPath
     });
     
+    // Register post management tools
+    registerPostTools(this.server, {
+      siteManager
+    });
+    
+    // Register page management tools
+    registerPageTools(this.server, {
+      siteManager
+    });
+    
+    // Register media management tools
+    registerMediaTools(this.server, {
+      siteManager
+    });
+    
+    // Register user management tools
+    registerUserTools(this.server, {
+      siteManager
+    });
+    
     // In future phases, we'll register additional tools here:
-    // - WordPress API tools (posts, pages, users, etc.)
+    // - More WordPress API tools (comments, taxonomies, etc.)
     
     console.error('[Server] Tools registered');
   }

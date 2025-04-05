@@ -15,16 +15,12 @@
  *    - Client sends requests to `/message?sessionId={id}` endpoint via POST
  *    - Server responds with "Accepted" (status 202)
  *    - Server sends the actual response via the SSE connection
- * 
- * 3. Key Implementation Notes:
- *    - The `/message` endpoint must not use body-parser middleware
- *    - The correct method name for calling tools is `tools/call`
- *    - The session ID must be included in the request URL
  */
 import express from 'express';
 import bodyParser from 'body-parser';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { WordPressMcpServer } from './server.js';
+import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Start an SSE server for the WordPress MCP Server
@@ -48,30 +44,63 @@ export function startSseServer(options = {}) {
     }
   });
 
-  // Create the WordPress MCP server
-  const server = new WordPressMcpServer({ configPath });
-  let transport;
+  // Store active connections
+  const connections = new Map();
 
   // Set up SSE endpoint
   app.get('/sse', async (req, res) => {
     console.error('[SSE] Received connection');
 
-    // Create SSE transport
-    transport = new SSEServerTransport('/message', res);
+    // Create a unique session ID
+    const sessionId = Math.random().toString(36).substring(2, 15);
+    console.error(`[SSE] Created session: ${sessionId}`);
 
-    // Connect the server to the transport
-    await server.connect(transport);  // Use connect() instead of run()
+    // Create a new server instance for this connection
+    const server = new WordPressMcpServer({ configPath });
+    
+    // Create SSE transport - let it handle the headers
+    const transport = new SSEServerTransport(`/message?sessionId=${sessionId}`, res);
+    
+    // Store the connection
+    connections.set(sessionId, { server, transport, res });
+
+    // Handle client disconnect
+    req.on('close', () => {
+      console.error(`[SSE] Client disconnected: ${sessionId}`);
+      
+      // Clean up the connection
+      if (connections.has(sessionId)) {
+        const connection = connections.get(sessionId);
+        connection.server.server.close().catch(console.error);
+        connections.delete(sessionId);
+      }
+    });
+
+    try {
+      // Connect the server to the transport
+      // This will set up the headers and start the SSE connection
+      await server.connect(transport);
+    } catch (error) {
+      console.error('[SSE] Error connecting server to transport:', error);
+      if (!res.headersSent) {
+        res.status(500).send('Error establishing SSE connection');
+      } else {
+        res.end();
+      }
+      connections.delete(sessionId);
+    }
   });
 
   // Set up message endpoint for client-to-server communication
   app.post('/message', async (req, res) => {
-    console.error('[SSE] Received message');
-    console.error('[SSE] Session ID in query:', req.query.sessionId);
-    console.error('[SSE] Content-Type:', req.headers['content-type']);
-
-    if (!transport) {
-      return res.status(400).json({ error: 'No active SSE connection' });
+    const sessionId = req.query.sessionId;
+    console.error(`[SSE] Received message for session: ${sessionId}`);
+    
+    if (!sessionId || !connections.has(sessionId)) {
+      return res.status(400).json({ error: 'Invalid or expired session' });
     }
+    
+    const { transport } = connections.get(sessionId);
 
     try {
       console.error('[SSE] Calling handlePostMessage');
@@ -91,10 +120,21 @@ export function startSseServer(options = {}) {
   // Return cleanup function
   return {
     close: async () => {
+      // Close the HTTP server
       httpServer.close();
-      if (transport) {
-        await server.server.close();
+      
+      // Close all active connections
+      for (const [sessionId, connection] of connections.entries()) {
+        try {
+          console.error(`[SSE] Closing connection: ${sessionId}`);
+          await connection.server.server.close();
+        } catch (error) {
+          console.error(`[SSE] Error closing connection ${sessionId}:`, error);
+        }
       }
+      
+      // Clear the connections map
+      connections.clear();
     }
   };
 }
