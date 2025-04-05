@@ -10,6 +10,8 @@ import { registerPostTools } from './tools/post-tools.js';
 import { registerPageTools } from './tools/page-tools.js';
 import { registerMediaTools } from './tools/media-tools.js';
 import { registerUserTools } from './tools/user-tools.js';
+import { registerTaxonomyTools } from './tools/taxonomy-tools.js';
+import { registerCustomPostTypesTools } from './tools/custom-post-types-tools.js';
 import fs from 'fs-extra';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -127,8 +129,18 @@ export class WordPressMcpServer {
       siteManager
     });
     
+    // Register taxonomy management tools
+    registerTaxonomyTools(this.server, {
+      siteManager
+    });
+    
+    // Register custom post types management tools
+    registerCustomPostTypesTools(this.server, {
+      siteManager
+    });
+    
     // In future phases, we'll register additional tools here:
-    // - More WordPress API tools (comments, taxonomies, etc.)
+    // - More WordPress API tools (comments, etc.)
     
     console.error('[Server] Tools registered');
   }

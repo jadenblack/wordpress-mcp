@@ -86,8 +86,8 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 - [x] Implement post management
 - [x] Implement page management
 - [x] Implement media management
-- [ ] Implement taxonomy management
-- [ ] Add support for custom post types
+- [x] Implement taxonomy management
+- [x] Add support for custom post types
 - [x] Create content management tools
 - [ ] Add comprehensive testing for content management
 
@@ -165,7 +165,8 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 - [x] Post management
 - [x] Page management
 - [x] Media management
-- [ ] Taxonomy management
+- [x] Taxonomy management
+- [x] Custom post types support
 - [x] Content management tools
 - [x] Documentation
 - [ ] Testing
@@ -204,12 +205,13 @@ This document outlines the development roadmap for the WordPress MCP Server proj
 - Site management tools
 - Comprehensive testing
 
-### v0.3.0 - Content Management (Partially Completed)
+### v0.3.0 - Content Management (Completed)
 
 - ✅ Post management
 - ✅ Page management
 - ✅ Media management
-- ❌ Taxonomy management
+- ✅ Taxonomy management
+- ✅ Custom post types support
 - ✅ Content management tools
 
 ### v0.4.0 - User Management (Partially Completed)
