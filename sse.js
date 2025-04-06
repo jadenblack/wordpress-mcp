@@ -34,11 +34,11 @@ export function startSseServer(options = {}) {
 
   const app = express();
 
-  // Only parse JSON for routes other than /message
+  // Apply JSON body parsing to all routes EXCEPT /message
   app.use((req, res, next) => {
-    if (!req.path.startsWith('/message/')) {
+    if (req.path !== '/message') {
       bodyParser.json({
-        strict: false // Allow more flexible JSON parsing
+        strict: false
       })(req, res, next);
     } else {
       next();
@@ -61,17 +61,18 @@ export function startSseServer(options = {}) {
   app.get('/sse', async (req, res) => {
     console.error('[SSE] Received connection');
 
-    // Create a unique session ID
-    const sessionId = Math.random().toString(36).substring(2, 15);
-    console.error(`[SSE] Created session: ${sessionId}`);
-
+    
     // Create a new server instance for this connection
     const server = new WordPressMcpServer({ configPath });
     
     // Create SSE transport with path parameter instead of query parameter
-    const transport = new SSEServerTransport(`/message/${sessionId}`, res);
+    const transport = new SSEServerTransport('/message', res);
     
     console.error('[SSE] Transport created, connecting server...');
+    
+    // Get the session ID from the transport
+    const sessionId = transport.sessionId;
+    console.error(`[SSE] Created session: ${sessionId}`);
     
     // Store the connection
     connections.set(sessionId, { server, transport, res });
@@ -104,9 +105,9 @@ export function startSseServer(options = {}) {
   });
 
   // Set up message endpoint for client-to-server communication using path parameter
-  app.post('/message/:sessionId', async (req, res) => {
+  app.post('/message', async (req, res) => {
     // Extract the session ID from the URL path parameter
-    const rawSessionId = req.params.sessionId;
+    const rawSessionId = req.query.sessionId;
     
     // Extract just the session ID, removing any additional query parameters
     const sessionId = typeof rawSessionId === 'string' 

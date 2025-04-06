@@ -136,9 +136,9 @@ async function testSseServer(baseUrl, tool, params = {}) {
     // Send a message to the server with the session ID
     // Using the new path parameter format: /message/{sessionId}
     console.log('Sending request to server...');
-    console.log(`Request URL: ${baseUrl}/message/${sessionId}`);
+    console.log(`Request URL: ${baseUrl}/message?sessionId=${sessionId}`);
     
-    const response = await fetch(`${baseUrl}/message/${sessionId}`, {
+    const response = await fetch(`${baseUrl}/message?sessionId=${sessionId}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
