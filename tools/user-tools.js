@@ -4,7 +4,7 @@
  * This module provides MCP tools for managing WordPress users.
  * It includes tools for creating, retrieving, updating, and deleting users.
  */
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Register user management tools with the MCP server
@@ -12,11 +12,12 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
  * @param {Server} server - The MCP server instance
  * @param {Object} options - Tool options
  * @param {SiteManager} options.siteManager - The site manager instance
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
 export function registerUserTools(server, options) {
   console.error('[Tools] Registering user management tools');
   
-  const { siteManager } = options;
+  const { siteManager, registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -235,43 +236,18 @@ export function registerUserTools(server, options) {
     }
   });
   
-  // Handle tool calls
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    
-    // Check if this is one of our tools
-    const tool = tools.find(t => t.name === name);
-    if (!tool) {
-      // If this is not one of our tools, pass to the next handler if available
-      if (typeof request.next === 'function') {
-        return request.next();
-      } else {
-        // If request.next is not available, return an error
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                status: 'error',
-                message: `Unknown tool: ${name}`
-              }, null, 2)
-            }
-          ],
-          isError: true
-        };
-      }
-    }
-    
-    console.error(`[Tool:${name}] Executing with args:`, args);
-    
-    try {
-      // Get the site client
-      const client = args.site_id
-        ? siteManager.createClientForSite(args.site_id)
-        : siteManager.createClientForActiveSite();
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register list_users tool handler
+    registerToolHandler('list_users', async (args) => {
+      console.error('[Tool:list_users] Listing users');
       
-      // Execute the tool
-      if (name === 'list_users') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { per_page, page, search, role, order, orderby } = args;
         
         // Build query parameters
@@ -323,9 +299,34 @@ export function registerUserTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:list_users] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register get_user tool handler
+    registerToolHandler('get_user', async (args) => {
+      console.error('[Tool:get_user] Getting user:', args.user_id);
       
-      if (name === 'get_user') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { user_id } = args;
         
         // Get user
@@ -355,9 +356,34 @@ export function registerUserTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:get_user] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register get_current_user tool handler
+    registerToolHandler('get_current_user', async (args) => {
+      console.error('[Tool:get_current_user] Getting current user');
       
-      if (name === 'get_current_user') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         // Get current user
         const user = await client.client.get('/wp/v2/users/me');
         
@@ -385,9 +411,34 @@ export function registerUserTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:get_current_user] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register create_user tool handler
+    registerToolHandler('create_user', async (args) => {
+      console.error('[Tool:create_user] Creating user:', args.username);
       
-      if (name === 'create_user') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { username, email, password, first_name, last_name, roles, description } = args;
         
         // Build user data
@@ -429,9 +480,34 @@ export function registerUserTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:create_user] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register update_user tool handler
+    registerToolHandler('update_user', async (args) => {
+      console.error('[Tool:update_user] Updating user:', args.user_id);
       
-      if (name === 'update_user') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { user_id, email, password, first_name, last_name, roles, description } = args;
         
         // Build user data
@@ -472,9 +548,34 @@ export function registerUserTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:update_user] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register delete_user tool handler
+    registerToolHandler('delete_user', async (args) => {
+      console.error('[Tool:delete_user] Deleting user:', args.user_id);
       
-      if (name === 'delete_user') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { user_id, reassign, force } = args;
         
         // Build query parameters
@@ -509,25 +610,22 @@ export function registerUserTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:delete_user] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
-      
-      // If we get here, the tool wasn't handled
-      throw new Error(`Tool not implemented: ${name}`);
-    } catch (error) {
-      console.error(`[Tool:${name}] Error:`, error);
-      
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              status: 'error',
-              message: error.message
-            }, null, 2)
-          }
-        ],
-        isError: true
-      };
-    }
-  });
+    });
+  }
 }

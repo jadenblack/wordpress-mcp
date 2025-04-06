@@ -5,7 +5,7 @@
  * It includes tools for adding, listing, selecting, and removing sites.
  */
 import { SiteManager } from '../sites/index.js';
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Register site management tools with the MCP server
@@ -13,12 +13,16 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
  * @param {Server} server - The MCP server instance
  * @param {Object} options - Tool options
  * @param {string} options.configPath - Path to the configuration file
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
 export function registerSiteTools(server, options) {
   console.error('[Tools] Registering site management tools');
   
   // Create site manager
   const siteManager = new SiteManager({ configPath: options.configPath });
+  
+  // Extract the registerToolHandler function
+  const { registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -205,27 +209,26 @@ export function registerSiteTools(server, options) {
     return { tools };
   });
   
-  // Register the CallToolRequestSchema handler
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
+  // Filter out credentials from site objects
+  const filterCredentials = (site, includeCredentials = false) => {
+    if (!site) return null;
     
-    // Filter out credentials from site objects
-    const filterCredentials = (site) => {
-      if (!site) return null;
-      
-      const { applicationPassword, ...filteredSite } = site;
-      
-      if (!args.includeCredentials) {
-        return filteredSite;
-      }
-      
-      return site;
-    };
+    const { applicationPassword, ...filteredSite } = site;
     
-    try {
-      if (name === 'add_site') {
-        console.error('[Tool:add_site] Adding site:', args.name);
-        
+    if (!includeCredentials) {
+      return filteredSite;
+    }
+    
+    return site;
+  };
+  
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register add_site tool handler
+    registerToolHandler('add_site', async (args) => {
+      console.error('[Tool:add_site] Adding site:', args.name);
+      
+      try {
         const site = await siteManager.addSite(args);
         
         return {
@@ -235,17 +238,37 @@ export function registerSiteTools(server, options) {
               text: JSON.stringify({
                 status: 'success',
                 message: `Site "${args.name}" added successfully`,
-                site: filterCredentials(site)
+                site: filterCredentials(site, args.includeCredentials)
               }, null, 2)
             }
           ]
         };
-      }
-      
-      if (name === 'list_sites') {
-        console.error('[Tool:list_sites] Listing sites');
+      } catch (error) {
+        console.error('[Tool:add_site] Error:', error);
         
-        const sites = siteManager.getAllSites().map(filterCredentials);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
+      }
+    });
+    
+    // Register list_sites tool handler
+    registerToolHandler('list_sites', (args) => {
+      console.error('[Tool:list_sites] Listing sites');
+      
+      try {
+        const sites = siteManager.getAllSites().map(site => 
+          filterCredentials(site, args.includeCredentials)
+        );
         
         return {
           content: [
@@ -259,11 +282,29 @@ export function registerSiteTools(server, options) {
             }
           ]
         };
-      }
-      
-      if (name === 'get_site') {
-        console.error('[Tool:get_site] Getting site:', args.id || args.name);
+      } catch (error) {
+        console.error('[Tool:list_sites] Error:', error);
         
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
+      }
+    });
+    
+    // Register get_site tool handler
+    registerToolHandler('get_site', (args) => {
+      console.error('[Tool:get_site] Getting site:', args.id || args.name);
+      
+      try {
         let site;
         
         if (args.id) {
@@ -293,52 +334,73 @@ export function registerSiteTools(server, options) {
               type: 'text',
               text: JSON.stringify({
                 status: 'success',
-                site: filterCredentials(site)
+                site: filterCredentials(site, args.includeCredentials)
               }, null, 2)
             }
           ]
         };
-      }
-      
-      if (name === 'update_site') {
-        console.error('[Tool:update_site] Updating site:', args.id);
+      } catch (error) {
+        console.error('[Tool:get_site] Error:', error);
         
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
+      }
+    });
+    
+    // Register update_site tool handler
+    registerToolHandler('update_site', async (args) => {
+      console.error('[Tool:update_site] Updating site:', args.id);
+      
+      try {
         const { id, ...updates } = args;
         
-        try {
-          const site = await siteManager.updateSite(id, updates);
-          
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  message: `Site "${site.name}" updated successfully`,
-                  site: filterCredentials(site)
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
-      }
-      
-      if (name === 'remove_site') {
-        console.error('[Tool:remove_site] Removing site:', args.id);
+        const site = await siteManager.updateSite(id, updates);
         
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                message: `Site "${site.name}" updated successfully`,
+                site: filterCredentials(site, args.includeCredentials)
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error('[Tool:update_site] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
+      }
+    });
+    
+    // Register remove_site tool handler
+    registerToolHandler('remove_site', (args) => {
+      console.error('[Tool:remove_site] Removing site:', args.id);
+      
+      try {
         const success = siteManager.removeSite(args.id);
         
         if (!success) {
@@ -367,45 +429,66 @@ export function registerSiteTools(server, options) {
             }
           ]
         };
-      }
-      
-      if (name === 'select_site') {
-        console.error('[Tool:select_site] Selecting site:', args.id);
+      } catch (error) {
+        console.error('[Tool:remove_site] Error:', error);
         
-        try {
-          const site = siteManager.setActiveSite(args.id);
-          
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  message: `Site "${site.name}" selected as active site`,
-                  site: filterCredentials(site)
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register select_site tool handler
+    registerToolHandler('select_site', (args) => {
+      console.error('[Tool:select_site] Selecting site:', args.id);
       
-      if (name === 'get_active_site') {
-        console.error('[Tool:get_active_site] Getting active site');
+      try {
+        const site = siteManager.setActiveSite(args.id);
         
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                message: `Site "${site.name}" selected as active site`,
+                site: filterCredentials(site, args.includeCredentials)
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error('[Tool:select_site] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
+      }
+    });
+    
+    // Register get_active_site tool handler
+    registerToolHandler('get_active_site', (args) => {
+      console.error('[Tool:get_active_site] Getting active site');
+      
+      try {
         const site = siteManager.getActiveSite();
         
         if (!site) {
@@ -429,98 +512,102 @@ export function registerSiteTools(server, options) {
               type: 'text',
               text: JSON.stringify({
                 status: 'success',
-                site: filterCredentials(site)
+                site: filterCredentials(site, args.includeCredentials)
               }, null, 2)
             }
           ]
         };
-      }
-      
-      if (name === 'test_site_connectivity') {
-        console.error('[Tool:test_site_connectivity] Testing connectivity to site:', args.id);
+      } catch (error) {
+        console.error('[Tool:get_active_site] Error:', error);
         
-        try {
-          const reachable = await siteManager.testSiteConnectivity(args.id);
-          
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  reachable,
-                  message: reachable ? 'Site is reachable' : 'Site is not reachable'
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register test_site_connectivity tool handler
+    registerToolHandler('test_site_connectivity', async (args) => {
+      console.error('[Tool:test_site_connectivity] Testing connectivity to site:', args.id);
       
-      if (name === 'get_site_info') {
-        console.error('[Tool:get_site_info] Getting site info:', args.id);
+      try {
+        const reachable = await siteManager.testSiteConnectivity(args.id);
         
-        try {
-          const info = await siteManager.getSiteInfo(args.id);
-          
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'success',
-                  info
-                }, null, 2)
-              }
-            ]
-          };
-        } catch (error) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'error',
-                  message: error.message
-                }, null, 2)
-              }
-            ],
-            isError: true
-          };
-        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                reachable,
+                message: reachable ? 'Site is reachable' : 'Site is not reachable'
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error('[Tool:test_site_connectivity] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register get_site_info tool handler
+    registerToolHandler('get_site_info', async (args) => {
+      console.error('[Tool:get_site_info] Getting site info:', args.id);
       
-      throw new Error(`Unknown tool: ${name}`);
-    } catch (error) {
-      console.error(`[Tool:${name}] Error:`, error);
-      
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              status: 'error',
-              message: error.message
-            }, null, 2)
-          }
-        ],
-        isError: true
-      };
-    }
-  });
+      try {
+        const info = await siteManager.getSiteInfo(args.id);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'success',
+                info
+              }, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        console.error('[Tool:get_site_info] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
+      }
+    });
+  }
   
   // Return the site manager for use by other tools
   return siteManager;

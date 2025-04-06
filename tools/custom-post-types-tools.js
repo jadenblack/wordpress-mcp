@@ -3,18 +3,19 @@
  * 
  * This module provides tools for managing custom post types in WordPress.
  */
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Register custom post types tools with the MCP server
  * @param {Server} server - The MCP server instance
  * @param {Object} options - Configuration options
  * @param {Object} options.siteManager - The site manager instance
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
 export function registerCustomPostTypesTools(server, options) {
   console.error('[Tools] Registering custom post types management tools');
   
-  const { siteManager } = options;
+  const { siteManager, registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -24,7 +25,7 @@ export function registerCustomPostTypesTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           }
@@ -37,7 +38,7 @@ export function registerCustomPostTypesTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -55,11 +56,11 @@ export function registerCustomPostTypesTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
-          postType: {
+          post_type: {
             type: 'string',
             description: 'Custom post type slug'
           },
@@ -67,7 +68,7 @@ export function registerCustomPostTypesTools(server, options) {
             type: 'number',
             description: 'Page number (optional, default: 1)'
           },
-          perPage: {
+          per_page: {
             type: 'number',
             description: 'Number of posts per page (optional, default: 10)'
           },
@@ -81,7 +82,7 @@ export function registerCustomPostTypesTools(server, options) {
             enum: ['publish', 'draft', 'pending', 'private', 'future', 'trash', 'any']
           }
         },
-        required: ['postType']
+        required: ['post_type']
       }
     },
     {
@@ -90,11 +91,11 @@ export function registerCustomPostTypesTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
-          postType: {
+          post_type: {
             type: 'string',
             description: 'Custom post type slug'
           },
@@ -103,7 +104,7 @@ export function registerCustomPostTypesTools(server, options) {
             description: 'Post ID'
           }
         },
-        required: ['postType', 'id']
+        required: ['post_type', 'id']
       }
     },
     {
@@ -112,11 +113,11 @@ export function registerCustomPostTypesTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
-          postType: {
+          post_type: {
             type: 'string',
             description: 'Custom post type slug'
           },
@@ -143,7 +144,7 @@ export function registerCustomPostTypesTools(server, options) {
             description: 'Post meta data (optional)'
           }
         },
-        required: ['postType', 'title', 'content']
+        required: ['post_type', 'title', 'content']
       }
     },
     {
@@ -152,11 +153,11 @@ export function registerCustomPostTypesTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
-          postType: {
+          post_type: {
             type: 'string',
             description: 'Custom post type slug'
           },
@@ -186,7 +187,7 @@ export function registerCustomPostTypesTools(server, options) {
             description: 'Post meta data (optional)'
           }
         },
-        required: ['postType', 'id']
+        required: ['post_type', 'id']
       }
     },
     {
@@ -195,11 +196,11 @@ export function registerCustomPostTypesTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
-          postType: {
+          post_type: {
             type: 'string',
             description: 'Custom post type slug'
           },
@@ -213,54 +214,47 @@ export function registerCustomPostTypesTools(server, options) {
             default: false
           }
         },
-        required: ['postType', 'id']
+        required: ['post_type', 'id']
       }
     }
   ];
   
-  // Add tools to the list of tools
-  server.setRequestHandler(ListToolsRequestSchema, async (request, response) => {
-    const currentTools = response.tools || [];
-    return {
-      tools: [...currentTools, ...tools]
-    };
+  // Register the tools with the server
+  server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+    try {
+      // Get existing tools
+      let response;
+      if (typeof request.next === 'function') {
+        response = await request.next();
+      } else {
+        // If request.next is not available, create a default response
+        response = { tools: [] };
+      }
+      
+      // Add our tools
+      response.tools = [...(response.tools || []), ...tools];
+      
+      return response;
+    } catch (error) {
+      console.error('[ListTools] Error:', error);
+      return { tools };
+    }
   });
   
-  // Handle tool calls
-  server.setRequestHandler(CallToolRequestSchema, async (request, response) => {
-    const { name, arguments: args } = request.params;
-    
-    // Get the site client
-    const siteId = args.siteId;
-    const site = siteId ? await siteManager.getSite(siteId) : await siteManager.getActiveSite();
-    
-    if (!site) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              status: 'error',
-              message: siteId 
-                ? `Site with ID ${siteId} not found` 
-                : 'No active site. Please select a site first with select_site.'
-            }, null, 2)
-          }
-        ],
-        isError: true
-      };
-    }
-    
-    const client = site.client;
-    
-    // Handle custom post types tools
-    switch (name) {
-    case 'list_post_types': {
-      console.error(`[Tool:${name}] Listing post types for site ${site.name}`);
-        
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register list_post_types tool handler
+    registerToolHandler('list_post_types', async (args) => {
+      console.error('[Tool:list_post_types] Listing post types');
+      
       try {
-        const response = await client.get('/wp/v2/types');
-          
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
+        const response = await client.client.get('/wp/v2/types');
+        
         return {
           content: [
             {
@@ -273,8 +267,8 @@ export function registerCustomPostTypesTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:list_post_types] Error:', error);
+        
         return {
           content: [
             {
@@ -289,14 +283,20 @@ export function registerCustomPostTypesTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register get_post_type tool handler
+    registerToolHandler('get_post_type', async (args) => {
+      console.error('[Tool:get_post_type] Getting post type:', args.slug);
       
-    case 'get_post_type': {
-      console.error(`[Tool:${name}] Getting post type ${args.slug} for site ${site.name}`);
-        
       try {
-        const response = await client.get(`/wp/v2/types/${args.slug}`);
-          
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
+        const response = await client.client.get(`/wp/v2/types/${args.slug}`);
+        
         return {
           content: [
             {
@@ -309,8 +309,8 @@ export function registerCustomPostTypesTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:get_post_type] Error:', error);
+        
         return {
           content: [
             {
@@ -325,22 +325,28 @@ export function registerCustomPostTypesTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register list_custom_posts tool handler
+    registerToolHandler('list_custom_posts', async (args) => {
+      console.error('[Tool:list_custom_posts] Listing custom posts of type:', args.post_type);
       
-    case 'list_custom_posts': {
-      console.error(`[Tool:${name}] Listing ${args.postType} posts for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const params = {
           page: args.page || 1,
-          per_page: args.perPage || 10
+          per_page: args.per_page || 10
         };
-          
+        
         if (args.search) params.search = args.search;
         if (args.status) params.status = args.status;
-          
-        const response = await client.get(`/wp/v2/${args.postType}`, { params });
-          
+        
+        const response = await client.client.get(`/wp/v2/${args.post_type}`, params);
+        
         return {
           content: [
             {
@@ -348,15 +354,15 @@ export function registerCustomPostTypesTools(server, options) {
               text: JSON.stringify({
                 status: 'success',
                 posts: response.data,
-                total: parseInt(response.headers['x-wp-total'] || '0'),
-                totalPages: parseInt(response.headers['x-wp-totalpages'] || '0')
+                total: parseInt(client.client.lastResponse?.headers?.get('X-WP-Total') || '0', 10),
+                totalPages: parseInt(client.client.lastResponse?.headers?.get('X-WP-TotalPages') || '0', 10)
               }, null, 2)
             }
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:list_custom_posts] Error:', error);
+        
         return {
           content: [
             {
@@ -371,14 +377,20 @@ export function registerCustomPostTypesTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register get_custom_post tool handler
+    registerToolHandler('get_custom_post', async (args) => {
+      console.error('[Tool:get_custom_post] Getting custom post:', args.id, 'of type:', args.post_type);
       
-    case 'get_custom_post': {
-      console.error(`[Tool:${name}] Getting ${args.postType} post ${args.id} for site ${site.name}`);
-        
       try {
-        const response = await client.get(`/wp/v2/${args.postType}/${args.id}`);
-          
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
+        const response = await client.client.get(`/wp/v2/${args.post_type}/${args.id}`);
+        
         return {
           content: [
             {
@@ -391,8 +403,8 @@ export function registerCustomPostTypesTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:get_custom_post] Error:', error);
+        
         return {
           content: [
             {
@@ -407,23 +419,29 @@ export function registerCustomPostTypesTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register create_custom_post tool handler
+    registerToolHandler('create_custom_post', async (args) => {
+      console.error('[Tool:create_custom_post] Creating custom post of type:', args.post_type);
       
-    case 'create_custom_post': {
-      console.error(`[Tool:${name}] Creating ${args.postType} post for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const data = {
           title: args.title,
           content: args.content,
           status: args.status || 'draft'
         };
-          
+        
         if (args.excerpt) data.excerpt = args.excerpt;
         if (args.meta) data.meta = args.meta;
-          
-        const response = await client.post(`/wp/v2/${args.postType}`, data);
-          
+        
+        const response = await client.client.post(`/wp/v2/${args.post_type}`, data);
+        
         return {
           content: [
             {
@@ -436,8 +454,8 @@ export function registerCustomPostTypesTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:create_custom_post] Error:', error);
+        
         return {
           content: [
             {
@@ -452,22 +470,28 @@ export function registerCustomPostTypesTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register update_custom_post tool handler
+    registerToolHandler('update_custom_post', async (args) => {
+      console.error('[Tool:update_custom_post] Updating custom post:', args.id, 'of type:', args.post_type);
       
-    case 'update_custom_post': {
-      console.error(`[Tool:${name}] Updating ${args.postType} post ${args.id} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const data = {};
-          
+        
         if (args.title) data.title = args.title;
         if (args.content) data.content = args.content;
         if (args.excerpt) data.excerpt = args.excerpt;
         if (args.status) data.status = args.status;
         if (args.meta) data.meta = args.meta;
-          
-        const response = await client.put(`/wp/v2/${args.postType}/${args.id}`, data);
-          
+        
+        const response = await client.client.put(`/wp/v2/${args.post_type}/${args.id}`, data);
+        
         return {
           content: [
             {
@@ -480,8 +504,8 @@ export function registerCustomPostTypesTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:update_custom_post] Error:', error);
+        
         return {
           content: [
             {
@@ -496,17 +520,23 @@ export function registerCustomPostTypesTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register delete_custom_post tool handler
+    registerToolHandler('delete_custom_post', async (args) => {
+      console.error('[Tool:delete_custom_post] Deleting custom post:', args.id, 'of type:', args.post_type);
       
-    case 'delete_custom_post': {
-      console.error(`[Tool:${name}] Deleting ${args.postType} post ${args.id} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const params = {};
         if (args.force) params.force = true;
-          
-        const response = await client.delete(`/wp/v2/${args.postType}/${args.id}`, { params });
-          
+        
+        const response = await client.client.delete(`/wp/v2/${args.post_type}/${args.id}`, { params });
+        
         return {
           content: [
             {
@@ -519,8 +549,8 @@ export function registerCustomPostTypesTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:delete_custom_post] Error:', error);
+        
         return {
           content: [
             {
@@ -535,11 +565,6 @@ export function registerCustomPostTypesTools(server, options) {
           isError: true
         };
       }
-    }
-      
-    default:
-      // If this tool name is not handled here, return null to let other handlers process it
-      return null;
-    }
-  });
+    });
+  }
 }

@@ -4,6 +4,7 @@
  * This module implements the core MCP server for WordPress integration.
  */
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { registerTestTools } from './tools/test-tools.js';
 import { registerSiteTools } from './tools/site-tools.js';
 import { registerPostTools } from './tools/post-tools.js';
@@ -36,6 +37,9 @@ export class WordPressMcpServer {
     this.configPath = options.configPath || path.join(__dirname, 'config.json');
     this.config = this.loadConfig();
     
+    // Store tool handlers
+    this.toolHandlers = new Map();
+    
     // Initialize the MCP server
     this.server = new Server(
       {
@@ -56,6 +60,9 @@ export class WordPressMcpServer {
     
     // Register tools
     this.registerTools();
+    
+    // Register the centralized tool handler
+    this.registerCentralizedToolHandler();
     
     console.error('[Server] WordPress MCP Server initialized');
   }
@@ -99,62 +106,125 @@ export class WordPressMcpServer {
   }
   
   /**
+   * Register a tool handler
+   * @param {string} toolName - The name of the tool
+   * @param {Function} handler - The handler function
+   */
+  registerToolHandler(toolName, handler) {
+    this.toolHandlers.set(toolName, handler);
+  }
+  
+  /**
+   * Register the centralized tool handler
+   * This handler will delegate to the appropriate tool handler based on the tool name
+   */
+  registerCentralizedToolHandler() {
+    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      const { name, arguments: args } = request.params;
+      
+      // Check if we have a handler for this tool
+      if (this.toolHandlers.has(name)) {
+        return this.toolHandlers.get(name)(args);
+      }
+      
+      // If no handler is found, throw an error
+      throw new Error(`Unknown tool: ${name}`);
+    });
+  }
+  
+  /**
    * Register all tools with the server
    */
   registerTools() {
     console.error('[Server] Registering tools');
     
     // Register test tools
-    registerTestTools(this.server);
+    const testToolHandlers = {};
+    registerTestTools(this.server, {
+      registerToolHandler: (name, handler) => {
+        testToolHandlers[name] = handler;
+        this.registerToolHandler(name, handler);
+      }
+    });
     
     // Register site management tools
     const siteManager = registerSiteTools(this.server, {
-      configPath: this.configPath
+      configPath: this.configPath,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register post management tools
     registerPostTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register page management tools
     registerPageTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register media management tools
     registerMediaTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register user management tools
     registerUserTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register role management tools
     registerRoleTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register taxonomy management tools
     registerTaxonomyTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register custom post types management tools
     registerCustomPostTypesTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register plugin management tools
     registerPluginTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // Register theme management tools
     registerThemeTools(this.server, {
-      siteManager
+      siteManager,
+      registerToolHandler: (name, handler) => {
+        this.registerToolHandler(name, handler);
+      }
     });
     
     // In future phases, we'll register additional tools here:

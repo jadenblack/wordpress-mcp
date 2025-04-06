@@ -3,18 +3,19 @@
  * 
  * This module provides tools for managing taxonomies (categories, tags, etc.) in WordPress.
  */
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Register taxonomy tools with the MCP server
  * @param {Server} server - The MCP server instance
  * @param {Object} options - Configuration options
  * @param {Object} options.siteManager - The site manager instance
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
 export function registerTaxonomyTools(server, options) {
   console.error('[Tools] Registering taxonomy management tools');
   
-  const { siteManager } = options;
+  const { siteManager, registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -24,7 +25,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           }
@@ -37,7 +38,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -45,7 +46,7 @@ export function registerTaxonomyTools(server, options) {
             type: 'number',
             description: 'Page number (optional, default: 1)'
           },
-          perPage: {
+          per_page: {
             type: 'number',
             description: 'Number of categories per page (optional, default: 10)'
           },
@@ -66,7 +67,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -84,7 +85,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -114,7 +115,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -148,7 +149,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -170,7 +171,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -178,7 +179,7 @@ export function registerTaxonomyTools(server, options) {
             type: 'number',
             description: 'Page number (optional, default: 1)'
           },
-          perPage: {
+          per_page: {
             type: 'number',
             description: 'Number of tags per page (optional, default: 10)'
           },
@@ -195,7 +196,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -213,7 +214,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -239,7 +240,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -269,7 +270,7 @@ export function registerTaxonomyTools(server, options) {
       inputSchema: {
         type: 'object',
         properties: {
-          siteId: {
+          site_id: {
             type: 'string',
             description: 'Site ID (optional, uses active site if not provided)'
           },
@@ -287,49 +288,42 @@ export function registerTaxonomyTools(server, options) {
     }
   ];
   
-  // Add tools to the list of tools
-  server.setRequestHandler(ListToolsRequestSchema, async (request, response) => {
-    const currentTools = response.tools || [];
-    return {
-      tools: [...currentTools, ...tools]
-    };
+  // Register the tools with the server
+  server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+    try {
+      // Get existing tools
+      let response;
+      if (typeof request.next === 'function') {
+        response = await request.next();
+      } else {
+        // If request.next is not available, create a default response
+        response = { tools: [] };
+      }
+      
+      // Add our tools
+      response.tools = [...(response.tools || []), ...tools];
+      
+      return response;
+    } catch (error) {
+      console.error('[ListTools] Error:', error);
+      return { tools };
+    }
   });
   
-  // Handle tool calls
-  server.setRequestHandler(CallToolRequestSchema, async (request, response) => {
-    const { name, arguments: args } = request.params;
-    
-    // Get the site client
-    const siteId = args.siteId;
-    const site = siteId ? await siteManager.getSite(siteId) : await siteManager.getActiveSite();
-    
-    if (!site) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              status: 'error',
-              message: siteId 
-                ? `Site with ID ${siteId} not found` 
-                : 'No active site. Please select a site first with select_site.'
-            }, null, 2)
-          }
-        ],
-        isError: true
-      };
-    }
-    
-    const client = site.client;
-    
-    // Handle taxonomy tools
-    switch (name) {
-    case 'list_taxonomies': {
-      console.error(`[Tool:${name}] Listing taxonomies for site ${site.name}`);
-        
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register list_taxonomies tool handler
+    registerToolHandler('list_taxonomies', async (args) => {
+      console.error('[Tool:list_taxonomies] Listing taxonomies');
+      
       try {
-        const response = await client.get('/wp/v2/taxonomies');
-          
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
+        const response = await client.client.get('/wp/v2/taxonomies');
+        
         return {
           content: [
             {
@@ -342,8 +336,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:list_taxonomies] Error:', error);
+        
         return {
           content: [
             {
@@ -358,22 +352,28 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register list_categories tool handler
+    registerToolHandler('list_categories', async (args) => {
+      console.error('[Tool:list_categories] Listing categories');
       
-    case 'list_categories': {
-      console.error(`[Tool:${name}] Listing categories for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const params = {
           page: args.page || 1,
-          per_page: args.perPage || 10
+          per_page: args.per_page || 10
         };
-          
+        
         if (args.search) params.search = args.search;
         if (args.parent !== undefined) params.parent = args.parent;
-          
-        const response = await client.get('/wp/v2/categories', { params });
-          
+        
+        const response = await client.client.get('/wp/v2/categories', params);
+        
         return {
           content: [
             {
@@ -381,15 +381,15 @@ export function registerTaxonomyTools(server, options) {
               text: JSON.stringify({
                 status: 'success',
                 categories: response.data,
-                total: parseInt(response.headers['x-wp-total'] || '0'),
-                totalPages: parseInt(response.headers['x-wp-totalpages'] || '0')
+                total: parseInt(client.client.lastResponse?.headers?.get('X-WP-Total') || '0', 10),
+                totalPages: parseInt(client.client.lastResponse?.headers?.get('X-WP-TotalPages') || '0', 10)
               }, null, 2)
             }
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:list_categories] Error:', error);
+        
         return {
           content: [
             {
@@ -404,14 +404,20 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register get_category tool handler
+    registerToolHandler('get_category', async (args) => {
+      console.error('[Tool:get_category] Getting category:', args.id);
       
-    case 'get_category': {
-      console.error(`[Tool:${name}] Getting category ${args.id} for site ${site.name}`);
-        
       try {
-        const response = await client.get(`/wp/v2/categories/${args.id}`);
-          
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
+        const response = await client.client.get(`/wp/v2/categories/${args.id}`);
+        
         return {
           content: [
             {
@@ -424,8 +430,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:get_category] Error:', error);
+        
         return {
           content: [
             {
@@ -440,22 +446,28 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register create_category tool handler
+    registerToolHandler('create_category', async (args) => {
+      console.error('[Tool:create_category] Creating category:', args.name);
       
-    case 'create_category': {
-      console.error(`[Tool:${name}] Creating category ${args.name} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const data = {
           name: args.name
         };
-          
+        
         if (args.slug) data.slug = args.slug;
         if (args.description) data.description = args.description;
         if (args.parent !== undefined) data.parent = args.parent;
-          
-        const response = await client.post('/wp/v2/categories', data);
-          
+        
+        const response = await client.client.post('/wp/v2/categories', data);
+        
         return {
           content: [
             {
@@ -468,8 +480,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:create_category] Error:', error);
+        
         return {
           content: [
             {
@@ -484,21 +496,27 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register update_category tool handler
+    registerToolHandler('update_category', async (args) => {
+      console.error('[Tool:update_category] Updating category:', args.id);
       
-    case 'update_category': {
-      console.error(`[Tool:${name}] Updating category ${args.id} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const data = {};
-          
+        
         if (args.name) data.name = args.name;
         if (args.slug) data.slug = args.slug;
         if (args.description) data.description = args.description;
         if (args.parent !== undefined) data.parent = args.parent;
-          
-        const response = await client.put(`/wp/v2/categories/${args.id}`, data);
-          
+        
+        const response = await client.client.put(`/wp/v2/categories/${args.id}`, data);
+        
         return {
           content: [
             {
@@ -511,8 +529,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:update_category] Error:', error);
+        
         return {
           content: [
             {
@@ -527,17 +545,23 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register delete_category tool handler
+    registerToolHandler('delete_category', async (args) => {
+      console.error('[Tool:delete_category] Deleting category:', args.id);
       
-    case 'delete_category': {
-      console.error(`[Tool:${name}] Deleting category ${args.id} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const params = {};
         if (args.force) params.force = true;
-          
-        const response = await client.delete(`/wp/v2/categories/${args.id}`, { params });
-          
+        
+        const response = await client.client.delete(`/wp/v2/categories/${args.id}`, { params });
+        
         return {
           content: [
             {
@@ -550,8 +574,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:delete_category] Error:', error);
+        
         return {
           content: [
             {
@@ -566,21 +590,27 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register list_tags tool handler
+    registerToolHandler('list_tags', async (args) => {
+      console.error('[Tool:list_tags] Listing tags');
       
-    case 'list_tags': {
-      console.error(`[Tool:${name}] Listing tags for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const params = {
           page: args.page || 1,
-          per_page: args.perPage || 10
+          per_page: args.per_page || 10
         };
-          
+        
         if (args.search) params.search = args.search;
-          
-        const response = await client.get('/wp/v2/tags', { params });
-          
+        
+        const response = await client.client.get('/wp/v2/tags', params);
+        
         return {
           content: [
             {
@@ -588,15 +618,15 @@ export function registerTaxonomyTools(server, options) {
               text: JSON.stringify({
                 status: 'success',
                 tags: response.data,
-                total: parseInt(response.headers['x-wp-total'] || '0'),
-                totalPages: parseInt(response.headers['x-wp-totalpages'] || '0')
+                total: parseInt(client.client.lastResponse?.headers?.get('X-WP-Total') || '0', 10),
+                totalPages: parseInt(client.client.lastResponse?.headers?.get('X-WP-TotalPages') || '0', 10)
               }, null, 2)
             }
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:list_tags] Error:', error);
+        
         return {
           content: [
             {
@@ -611,14 +641,20 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register get_tag tool handler
+    registerToolHandler('get_tag', async (args) => {
+      console.error('[Tool:get_tag] Getting tag:', args.id);
       
-    case 'get_tag': {
-      console.error(`[Tool:${name}] Getting tag ${args.id} for site ${site.name}`);
-        
       try {
-        const response = await client.get(`/wp/v2/tags/${args.id}`);
-          
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
+        const response = await client.client.get(`/wp/v2/tags/${args.id}`);
+        
         return {
           content: [
             {
@@ -631,8 +667,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:get_tag] Error:', error);
+        
         return {
           content: [
             {
@@ -647,21 +683,27 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register create_tag tool handler
+    registerToolHandler('create_tag', async (args) => {
+      console.error('[Tool:create_tag] Creating tag:', args.name);
       
-    case 'create_tag': {
-      console.error(`[Tool:${name}] Creating tag ${args.name} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const data = {
           name: args.name
         };
-          
+        
         if (args.slug) data.slug = args.slug;
         if (args.description) data.description = args.description;
-          
-        const response = await client.post('/wp/v2/tags', data);
-          
+        
+        const response = await client.client.post('/wp/v2/tags', data);
+        
         return {
           content: [
             {
@@ -674,8 +716,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:create_tag] Error:', error);
+        
         return {
           content: [
             {
@@ -690,20 +732,26 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register update_tag tool handler
+    registerToolHandler('update_tag', async (args) => {
+      console.error('[Tool:update_tag] Updating tag:', args.id);
       
-    case 'update_tag': {
-      console.error(`[Tool:${name}] Updating tag ${args.id} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const data = {};
-          
+        
         if (args.name) data.name = args.name;
         if (args.slug) data.slug = args.slug;
         if (args.description) data.description = args.description;
-          
-        const response = await client.put(`/wp/v2/tags/${args.id}`, data);
-          
+        
+        const response = await client.client.put(`/wp/v2/tags/${args.id}`, data);
+        
         return {
           content: [
             {
@@ -716,8 +764,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:update_tag] Error:', error);
+        
         return {
           content: [
             {
@@ -732,17 +780,23 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
+    });
+    
+    // Register delete_tag tool handler
+    registerToolHandler('delete_tag', async (args) => {
+      console.error('[Tool:delete_tag] Deleting tag:', args.id);
       
-    case 'delete_tag': {
-      console.error(`[Tool:${name}] Deleting tag ${args.id} for site ${site.name}`);
-        
       try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const params = {};
         if (args.force) params.force = true;
-          
-        const response = await client.delete(`/wp/v2/tags/${args.id}`, { params });
-          
+        
+        const response = await client.client.delete(`/wp/v2/tags/${args.id}`, { params });
+        
         return {
           content: [
             {
@@ -755,8 +809,8 @@ export function registerTaxonomyTools(server, options) {
           ]
         };
       } catch (error) {
-        console.error(`[Tool:${name}] Error:`, error);
-          
+        console.error('[Tool:delete_tag] Error:', error);
+        
         return {
           content: [
             {
@@ -771,11 +825,6 @@ export function registerTaxonomyTools(server, options) {
           isError: true
         };
       }
-    }
-      
-    default:
-      // If this tool name is not handled here, return null to let other handlers process it
-      return null;
-    }
-  });
+    });
+  }
 }

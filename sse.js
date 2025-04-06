@@ -20,6 +20,7 @@ import express from 'express';
 import bodyParser from 'body-parser';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { WordPressMcpServer } from './server.js';
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Start an SSE server for the WordPress MCP Server

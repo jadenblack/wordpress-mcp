@@ -3,14 +3,18 @@
  * 
  * This module provides simple test tools for verifying the server is working.
  */
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Register test tools with the MCP server
  * @param {Server} server - The MCP server instance
+ * @param {Object} options - Options for registering tools
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
-export function registerTestTools(server) {
+export function registerTestTools(server, options = {}) {
   console.error('[Tools] Registering test tools');
+  
+  const { registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -42,11 +46,10 @@ export function registerTestTools(server) {
     return { tools };
   });
   
-  // Register the CallToolRequestSchema handler
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    
-    if (name === 'ping') {
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register ping tool handler
+    registerToolHandler('ping', (args) => {
       console.error('[Tool:ping] Received ping request');
       
       const message = args?.message || 'Hello from WordPress MCP Server!';
@@ -64,9 +67,10 @@ export function registerTestTools(server) {
           }
         ]
       };
-    }
+    });
     
-    if (name === 'server_info') {
+    // Register server_info tool handler
+    registerToolHandler('server_info', (args) => {
       console.error('[Tool:server_info] Received server info request');
       
       return {
@@ -86,8 +90,6 @@ export function registerTestTools(server) {
           }
         ]
       };
-    }
-    
-    throw new Error(`Unknown tool: ${name}`);
-  });
+    });
+  }
 }

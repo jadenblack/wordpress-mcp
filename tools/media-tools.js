@@ -4,7 +4,7 @@
  * This module provides MCP tools for managing WordPress media files.
  * It includes tools for uploading, retrieving, and deleting media.
  */
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import fs from 'fs-extra';
 import path from 'path';
 
@@ -14,11 +14,12 @@ import path from 'path';
  * @param {Server} server - The MCP server instance
  * @param {Object} options - Tool options
  * @param {SiteManager} options.siteManager - The site manager instance
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
 export function registerMediaTools(server, options) {
   console.error('[Tools] Registering media management tools');
   
-  const { siteManager } = options;
+  const { siteManager, registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -199,43 +200,18 @@ export function registerMediaTools(server, options) {
     }
   });
   
-  // Handle tool calls
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    
-    // Check if this is one of our tools
-    const tool = tools.find(t => t.name === name);
-    if (!tool) {
-      // If this is not one of our tools, pass to the next handler if available
-      if (typeof request.next === 'function') {
-        return request.next();
-      } else {
-        // If request.next is not available, return an error
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                status: 'error',
-                message: `Unknown tool: ${name}`
-              }, null, 2)
-            }
-          ],
-          isError: true
-        };
-      }
-    }
-    
-    console.error(`[Tool:${name}] Executing with args:`, args);
-    
-    try {
-      // Get the site client
-      const client = args.site_id
-        ? siteManager.createClientForSite(args.site_id)
-        : siteManager.createClientForActiveSite();
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register list_media tool handler
+    registerToolHandler('list_media', async (args) => {
+      console.error('[Tool:list_media] Listing media');
       
-      // Execute the tool
-      if (name === 'list_media') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { per_page, page, search, media_type, order, orderby } = args;
         
         // Build query parameters
@@ -290,9 +266,34 @@ export function registerMediaTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:list_media] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register get_media tool handler
+    registerToolHandler('get_media', async (args) => {
+      console.error('[Tool:get_media] Getting media:', args.media_id);
       
-      if (name === 'get_media') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { media_id } = args;
         
         // Get media
@@ -322,9 +323,34 @@ export function registerMediaTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:get_media] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register upload_media tool handler
+    registerToolHandler('upload_media', async (args) => {
+      console.error('[Tool:upload_media] Uploading media:', args.file_path);
       
-      if (name === 'upload_media') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { file_path, title, alt_text, caption, description } = args;
         
         // Check if file exists
@@ -410,9 +436,34 @@ export function registerMediaTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:upload_media] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register update_media tool handler
+    registerToolHandler('update_media', async (args) => {
+      console.error('[Tool:update_media] Updating media:', args.media_id);
       
-      if (name === 'update_media') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { media_id, title, alt_text, caption, description } = args;
         
         // Build media data
@@ -460,9 +511,34 @@ export function registerMediaTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:update_media] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register delete_media tool handler
+    registerToolHandler('delete_media', async (args) => {
+      console.error('[Tool:delete_media] Deleting media:', args.media_id);
       
-      if (name === 'delete_media') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { media_id, force } = args;
         
         // Delete media
@@ -486,25 +562,22 @@ export function registerMediaTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:delete_media] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
-      
-      // If we get here, the tool wasn't handled
-      throw new Error(`Tool not implemented: ${name}`);
-    } catch (error) {
-      console.error(`[Tool:${name}] Error:`, error);
-      
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              status: 'error',
-              message: error.message
-            }, null, 2)
-          }
-        ],
-        isError: true
-      };
-    }
-  });
+    });
+  }
 }

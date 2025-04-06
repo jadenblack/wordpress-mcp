@@ -4,7 +4,7 @@
  * This module provides MCP tools for managing WordPress pages.
  * It includes tools for creating, retrieving, updating, and deleting pages.
  */
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Register page management tools with the MCP server
@@ -12,11 +12,12 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
  * @param {Server} server - The MCP server instance
  * @param {Object} options - Tool options
  * @param {SiteManager} options.siteManager - The site manager instance
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
 export function registerPageTools(server, options) {
   console.error('[Tools] Registering page management tools');
   
-  const { siteManager } = options;
+  const { siteManager, registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -232,43 +233,18 @@ export function registerPageTools(server, options) {
     }
   });
   
-  // Handle tool calls
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    
-    // Check if this is one of our tools
-    const tool = tools.find(t => t.name === name);
-    if (!tool) {
-      // If this is not one of our tools, pass to the next handler if available
-      if (typeof request.next === 'function') {
-        return request.next();
-      } else {
-        // If request.next is not available, return an error
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                status: 'error',
-                message: `Unknown tool: ${name}`
-              }, null, 2)
-            }
-          ],
-          isError: true
-        };
-      }
-    }
-    
-    console.error(`[Tool:${name}] Executing with args:`, args);
-    
-    try {
-      // Get the site client
-      const client = args.site_id
-        ? siteManager.createClientForSite(args.site_id)
-        : siteManager.createClientForActiveSite();
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register list_pages tool handler
+    registerToolHandler('list_pages', async (args) => {
+      console.error('[Tool:list_pages] Listing pages');
       
-      // Execute the tool
-      if (name === 'list_pages') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { per_page, page, search, parent, status, order, orderby } = args;
         
         // Build query parameters
@@ -324,9 +300,34 @@ export function registerPageTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:list_pages] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register get_page tool handler
+    registerToolHandler('get_page', async (args) => {
+      console.error('[Tool:get_page] Getting page:', args.page_id);
       
-      if (name === 'get_page') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { page_id } = args;
         
         // Get page
@@ -357,9 +358,34 @@ export function registerPageTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:get_page] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register create_page tool handler
+    registerToolHandler('create_page', async (args) => {
+      console.error('[Tool:create_page] Creating page:', args.title);
       
-      if (name === 'create_page') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { title, content, excerpt, status, parent, menu_order, template, featured_media } = args;
         
         // Build page data
@@ -402,9 +428,34 @@ export function registerPageTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:create_page] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register update_page tool handler
+    registerToolHandler('update_page', async (args) => {
+      console.error('[Tool:update_page] Updating page:', args.page_id);
       
-      if (name === 'update_page') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { page_id, title, content, excerpt, status, parent, menu_order, template, featured_media } = args;
         
         // Build page data
@@ -448,9 +499,34 @@ export function registerPageTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:update_page] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register delete_page tool handler
+    registerToolHandler('delete_page', async (args) => {
+      console.error('[Tool:delete_page] Deleting page:', args.page_id);
       
-      if (name === 'delete_page') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { page_id, force } = args;
         
         // Delete page
@@ -474,25 +550,22 @@ export function registerPageTools(server, options) {
             }
           ]
         };
+      } catch (error) {
+        console.error('[Tool:delete_page] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
-      
-      // If we get here, the tool wasn't handled
-      throw new Error(`Tool not implemented: ${name}`);
-    } catch (error) {
-      console.error(`[Tool:${name}] Error:`, error);
-      
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              status: 'error',
-              message: error.message
-            }, null, 2)
-          }
-        ],
-        isError: true
-      };
-    }
-  });
+    });
+  }
 }

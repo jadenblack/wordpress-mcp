@@ -48,33 +48,41 @@ async function testSseServer(baseUrl, tool, params = {}) {
    * This event contains the path to the message endpoint and the session ID.
    * The session ID is required for all subsequent requests to the server.
    * 
-   * Format: "/message?sessionId=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+   * Format: "/message/{sessionId}" (path parameter format)
+   * Old format: "/message?sessionId={sessionId}" (query parameter format)
    */
   eventSource.addEventListener('endpoint', (event) => {
     console.log('Received endpoint event:', event.data);
     try {
       // The event.data is just a path, not a complete URL
-      // Extract session ID directly from the path
       const urlPath = event.data;
       
-      // More robust session ID extraction
-      // Use URL to parse the path and extract the sessionId parameter
-      // This handles cases where the URL might be malformed
+      // Extract session ID from the path
       let extractedSessionId;
       
-      try {
-        // Try to parse as a URL path with parameters
-        const url = new URL(urlPath, 'http://example.com');
-        extractedSessionId = url.searchParams.get('sessionId');
-      } catch (urlError) {
-        // If URL parsing fails, fall back to regex extraction
-        console.log('URL parsing failed, falling back to regex extraction');
-        
-        // Extract the last sessionId parameter in case there are multiple
-        const matches = Array.from(urlPath.matchAll(/sessionId=([^&?]+)/g));
-        if (matches.length > 0) {
-          // Use the last match if there are multiple
-          extractedSessionId = matches[matches.length - 1][1];
+      // First, try to extract from path parameter format (/message/{sessionId})
+      const pathMatch = urlPath.match(/\/message\/([^/?&]+)/);
+      if (pathMatch && pathMatch[1]) {
+        extractedSessionId = pathMatch[1];
+        console.log('Extracted session ID from path parameter:', extractedSessionId);
+      } else {
+        // Fall back to query parameter format (/message?sessionId={sessionId})
+        try {
+          // Try to parse as a URL path with parameters
+          const url = new URL(urlPath, 'http://example.com');
+          extractedSessionId = url.searchParams.get('sessionId');
+          console.log('Extracted session ID from query parameter:', extractedSessionId);
+        } catch (urlError) {
+          // If URL parsing fails, fall back to regex extraction
+          console.log('URL parsing failed, falling back to regex extraction');
+          
+          // Extract the last sessionId parameter in case there are multiple
+          const matches = Array.from(urlPath.matchAll(/sessionId=([^&?]+)/g));
+          if (matches.length > 0) {
+            // Use the last match if there are multiple
+            extractedSessionId = matches[matches.length - 1][1];
+            console.log('Extracted session ID using regex:', extractedSessionId);
+          }
         }
       }
       
@@ -126,8 +134,11 @@ async function testSseServer(baseUrl, tool, params = {}) {
   
   try {
     // Send a message to the server with the session ID
+    // Using the new path parameter format: /message/{sessionId}
     console.log('Sending request to server...');
-    const response = await fetch(`${baseUrl}/message?sessionId=${sessionId}`, {
+    console.log(`Request URL: ${baseUrl}/message/${sessionId}`);
+    
+    const response = await fetch(`${baseUrl}/message/${sessionId}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'

@@ -5,7 +5,7 @@
  * It includes tools for listing, creating, updating, and deleting roles,
  * as well as managing role capabilities.
  */
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 /**
  * Register role management tools with the MCP server
@@ -13,11 +13,12 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
  * @param {Server} server - The MCP server instance
  * @param {Object} options - Tool options
  * @param {SiteManager} options.siteManager - The site manager instance
+ * @param {Function} options.registerToolHandler - Function to register a tool handler
  */
 export function registerRoleTools(server, options) {
   console.error('[Tools] Registering role management tools');
   
-  const { siteManager } = options;
+  const { siteManager, registerToolHandler } = options;
   
   // Define the tools
   const tools = [
@@ -211,43 +212,18 @@ export function registerRoleTools(server, options) {
     }
   });
   
-  // Handle tool calls
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    
-    // Check if this is one of our tools
-    const tool = tools.find(t => t.name === name);
-    if (!tool) {
-      // If this is not one of our tools, pass to the next handler if available
-      if (typeof request.next === 'function') {
-        return request.next();
-      } else {
-        // If request.next is not available, return an error
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                status: 'error',
-                message: `Unknown tool: ${name}`
-              }, null, 2)
-            }
-          ],
-          isError: true
-        };
-      }
-    }
-    
-    console.error(`[Tool:${name}] Executing with args:`, args);
-    
-    try {
-      // Get the site client
-      const client = args.site_id
-        ? siteManager.createClientForSite(args.site_id)
-        : siteManager.createClientForActiveSite();
+  // Register individual tool handlers
+  if (registerToolHandler) {
+    // Register list_roles tool handler
+    registerToolHandler('list_roles', async (args) => {
+      console.error('[Tool:list_roles] Listing roles');
       
-      // Execute the tool
-      if (name === 'list_roles') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         // WordPress REST API doesn't have a direct endpoint for roles
         // We need to use a custom endpoint or the WordPress internal functions
         // For this, we'll create a custom endpoint using the WordPress REST API
@@ -490,9 +466,34 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:list_roles] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register get_role tool handler
+    registerToolHandler('get_role', async (args) => {
+      console.error('[Tool:get_role] Getting role:', args.role);
       
-      if (name === 'get_role') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { role } = args;
         
         try {
@@ -528,9 +529,34 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:get_role] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register create_role tool handler
+    registerToolHandler('create_role', async (args) => {
+      console.error('[Tool:create_role] Creating role:', args.role);
       
-      if (name === 'create_role') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { role, display_name, capabilities, clone_from } = args;
         
         try {
@@ -581,9 +607,34 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:create_role] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register update_role tool handler
+    registerToolHandler('update_role', async (args) => {
+      console.error('[Tool:update_role] Updating role:', args.role);
       
-      if (name === 'update_role') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { role, display_name, capabilities } = args;
         
         try {
@@ -632,9 +683,34 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:update_role] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register delete_role tool handler
+    registerToolHandler('delete_role', async (args) => {
+      console.error('[Tool:delete_role] Deleting role:', args.role);
       
-      if (name === 'delete_role') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { role, reassign_users } = args;
         
         try {
@@ -671,9 +747,34 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:delete_role] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register add_capability tool handler
+    registerToolHandler('add_capability', async (args) => {
+      console.error('[Tool:add_capability] Adding capability:', args.capability, 'to role:', args.role);
       
-      if (name === 'add_capability') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { role, capability } = args;
         
         try {
@@ -724,9 +825,34 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:add_capability] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register remove_capability tool handler
+    registerToolHandler('remove_capability', async (args) => {
+      console.error('[Tool:remove_capability] Removing capability:', args.capability, 'from role:', args.role);
       
-      if (name === 'remove_capability') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         const { role, capability } = args;
         
         try {
@@ -768,9 +894,34 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:remove_capability] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
+    });
+    
+    // Register list_capabilities tool handler
+    registerToolHandler('list_capabilities', async (args) => {
+      console.error('[Tool:list_capabilities] Listing capabilities');
       
-      if (name === 'list_capabilities') {
+      try {
+        // Get the site client
+        const client = args.site_id
+          ? siteManager.createClientForSite(args.site_id)
+          : siteManager.createClientForActiveSite();
+        
         try {
           const response = await client.client.get('/wp-json/mcp/v1/capabilities');
           
@@ -800,25 +951,22 @@ function mcp_get_capabilities() {
             isError: true
           };
         }
+      } catch (error) {
+        console.error('[Tool:list_capabilities] Error:', error);
+        
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                status: 'error',
+                message: error.message
+              }, null, 2)
+            }
+          ],
+          isError: true
+        };
       }
-      
-      // If we get here, the tool wasn't handled
-      throw new Error(`Tool not implemented: ${name}`);
-    } catch (error) {
-      console.error(`[Tool:${name}] Error:`, error);
-      
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              status: 'error',
-              message: error.message
-            }, null, 2)
-          }
-        ],
-        isError: true
-      };
-    }
-  });
+    });
+  }
 }
