@@ -12,7 +12,7 @@
  *    - Server sends an "endpoint" event with the session ID
  * 
  * 2. Message Exchange:
- *    - Client sends requests to `/message?sessionId={id}` endpoint via POST
+ *    - Client sends requests to `/message/{sessionId}` endpoint via POST
  *    - Server responds with "Accepted" (status 202)
  *    - Server sends the actual response via the SSE connection
  */
@@ -35,7 +35,7 @@ export function startSseServer(options = {}) {
 
   // Only parse JSON for routes other than /message
   app.use((req, res, next) => {
-    if (req.path !== '/message') {
+    if (!req.path.startsWith('/message/')) {
       bodyParser.json({
         strict: false // Allow more flexible JSON parsing
       })(req, res, next);
@@ -67,8 +67,8 @@ export function startSseServer(options = {}) {
     // Create a new server instance for this connection
     const server = new WordPressMcpServer({ configPath });
     
-    // Create SSE transport - let it handle everything
-    const transport = new SSEServerTransport(`/message?sessionId=${sessionId}`, res);
+    // Create SSE transport with path parameter instead of query parameter
+    const transport = new SSEServerTransport(`/message/${sessionId}`, res);
     
     console.error('[SSE] Transport created, connecting server...');
     
@@ -102,28 +102,28 @@ export function startSseServer(options = {}) {
     }
   });
 
-  // Set up message endpoint for client-to-server communication
-  app.post('/message', async (req, res) => {
-    // Extract the session ID from the query parameter
-    const sessionId = req.query.sessionId;
+  // Set up message endpoint for client-to-server communication using path parameter
+  app.post('/message/:sessionId', async (req, res) => {
+    // Extract the session ID from the URL path parameter
+    const rawSessionId = req.params.sessionId;
     
-    // If the sessionId contains additional parameters, extract just the ID
-    const cleanSessionId = typeof sessionId === 'string' 
-      ? sessionId.split('?')[0].split('&')[0]
-      : sessionId;
+    // Extract just the session ID, removing any additional query parameters
+    const sessionId = typeof rawSessionId === 'string' 
+      ? rawSessionId.split('?')[0].split('&')[0]
+      : rawSessionId;
     
-    console.error(`[SSE] Received message for session: ${sessionId}`);
-    console.error(`[SSE] Parsed session ID: ${cleanSessionId}`);
+    console.error(`[SSE] Received message for session: ${rawSessionId}`);
+    console.error(`[SSE] Parsed session ID: ${sessionId}`);
     
     try {
       // Find the connection
-      if (!connections.has(cleanSessionId)) {
-        console.error(`[SSE] Session ID not found: ${cleanSessionId}`);
+      if (!connections.has(sessionId)) {
+        console.error(`[SSE] Session ID not found: ${sessionId}`);
         console.error(`[SSE] Known sessions: ${Array.from(connections.keys()).join(', ')}`);
         return res.status(400).json({ error: 'Invalid or expired session' });
       }
       
-      const connection = connections.get(cleanSessionId);
+      const connection = connections.get(sessionId);
       const { transport } = connection;
 
       console.error('[SSE] Calling handlePostMessage');
