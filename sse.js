@@ -117,6 +117,16 @@ export function startSseServer(options = {}) {
     console.error(`[SSE] Received message for session: ${rawSessionId}`);
     console.error(`[SSE] Parsed session ID: ${sessionId}`);
     
+    // We can't read the request body directly because it would consume the stream
+    // Instead, we'll log the request URL and query parameters
+    console.error(`[SSE:DEBUG] Request URL: ${req.url}`);
+    console.error(`[SSE:DEBUG] Request query params:`, req.query);
+    
+    // Check if this might be a tools/list request based on the session ID
+    if (sessionId) {
+      console.error('[SSE:DEBUG] This might be a tools/list request');
+    }
+    
     try {
       // Find the connection
       if (!connections.has(sessionId)) {
@@ -126,9 +136,30 @@ export function startSseServer(options = {}) {
       }
       
       const connection = connections.get(sessionId);
-      const { transport } = connection;
-
+      const { transport, server } = connection;
+      
+      // Log the server state
+      console.error(`[SSE:DEBUG] Server instance for session ${sessionId}:`);
+      console.error(`[SSE:DEBUG] Server has ${server.toolDefinitions ? server.toolDefinitions.length : 'unknown'} tool definitions`);
+      
       console.error('[SSE] Calling handlePostMessage');
+      
+      // Monkey patch the transport to log the response
+      const originalSendEvent = transport.sendEvent;
+      transport.sendEvent = function(event, data) {
+        console.error(`[SSE:DEBUG] Sending event: ${event}`);
+        
+        // Check if this is a response to a tools/list request
+        if (data && data.id === 'list-tools' && data.result) {
+          console.error(`[SSE:DEBUG] Response to tools/list request: Number of tools: ${data.result.tools ? data.result.tools.length : 0}`);
+          if (data.result.tools && data.result.tools.length > 0) {
+            console.error(`[SSE:DEBUG] Tool names: ${data.result.tools.map(t => t.name).join(', ')}`);
+          }
+        }
+        
+        return originalSendEvent.call(this, event, data);
+      };
+      
       await transport.handlePostMessage(req, res);
       console.error('[SSE] handlePostMessage completed successfully');
     } catch (error) {

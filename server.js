@@ -4,7 +4,7 @@
  * This module implements the core MCP server for WordPress integration.
  */
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { registerTestTools } from './tools/test-tools.js';
 import { registerSiteTools } from './tools/site-tools.js';
 import { registerPostTools } from './tools/post-tools.js';
@@ -34,11 +34,18 @@ export class WordPressMcpServer {
    * @param {string} options.configPath - Path to the configuration file
    */
   constructor(options = {}) {
+    console.error('[Server:DEBUG] Constructor called with options:', JSON.stringify(options));
+    
     this.configPath = options.configPath || path.join(__dirname, 'config.json');
     this.config = this.loadConfig();
     
     // Store tool handlers
     this.toolHandlers = new Map();
+    console.error(`[Server:DEBUG] Initialized toolHandlers map: ${this.toolHandlers.size} entries`);
+    
+    // Store tool definitions
+    this.toolDefinitions = [];
+    console.error(`[Server:DEBUG] Initialized toolDefinitions array: ${this.toolDefinitions.length} entries`);
     
     // Initialize the MCP server
     this.server = new Server(
@@ -52,6 +59,7 @@ export class WordPressMcpServer {
         },
       }
     );
+    console.error('[Server:DEBUG] MCP Server instance created');
     
     // Set up error handling
     this.server.onerror = (error) => {
@@ -60,9 +68,11 @@ export class WordPressMcpServer {
     
     // Register tools
     this.registerTools();
+    console.error(`[Server:DEBUG] After registerTools: toolDefinitions has ${this.toolDefinitions.length} entries`);
     
-    // Register the centralized tool handler
-    this.registerCentralizedToolHandler();
+    // Register the centralized tool handlers
+    this.registerCentralizedToolHandlers();
+    console.error(`[Server:DEBUG] After registerCentralizedToolHandlers: toolDefinitions has ${this.toolDefinitions.length} entries`);
     
     console.error('[Server] WordPress MCP Server initialized');
   }
@@ -115,21 +125,67 @@ export class WordPressMcpServer {
   }
   
   /**
-   * Register the centralized tool handler
-   * This handler will delegate to the appropriate tool handler based on the tool name
+   * Register a tool definition
+   * @param {Object} toolDefinition - The tool definition object
    */
-  registerCentralizedToolHandler() {
+  registerToolDefinition(toolDefinition) {
+    console.error(`[Tools:DEBUG] Registering tool definition: ${toolDefinition.name}`);
+    this.toolDefinitions.push(toolDefinition);
+    console.error(`[Tools:DEBUG] toolDefinitions now has ${this.toolDefinitions.length} entries`);
+  }
+  
+  /**
+   * Register multiple tool definitions
+   * @param {Array<Object>} toolDefinitions - Array of tool definition objects
+   */
+  registerToolDefinitions(toolDefinitions) {
+    console.error(`[Tools:DEBUG] Registering ${toolDefinitions.length} tool definitions: ${toolDefinitions.map(t => t.name).join(', ')}`);
+    for (const toolDefinition of toolDefinitions) {
+      this.registerToolDefinition(toolDefinition);
+    }
+  }
+  
+  /**
+   * Register the centralized tool handlers
+   * This sets up handlers for both tool listing and tool calling
+   */
+  registerCentralizedToolHandlers() {
+    console.error('[Server:DEBUG] Setting up centralized tool handlers');
+    
+    // Handler for tool calls
     this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      console.error(`[CallTool:DEBUG] Received tool call request for: ${request.params.name}`);
       const { name, arguments: args } = request.params;
       
       // Check if we have a handler for this tool
       if (this.toolHandlers.has(name)) {
+        console.error(`[CallTool:DEBUG] Found handler for tool: ${name}`);
         return this.toolHandlers.get(name)(args);
       }
       
       // If no handler is found, throw an error
+      console.error(`[CallTool:DEBUG] No handler found for tool: ${name}`);
       throw new Error(`Unknown tool: ${name}`);
     });
+    
+    // Handler for tool listing
+    this.server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+      console.error(`[ListTools:DEBUG] Received tools/list request`);
+      console.error(`[ListTools:DEBUG] Request params: ${JSON.stringify(request.params)}`);
+      console.error(`[ListTools:DEBUG] Current toolDefinitions count: ${this.toolDefinitions.length}`);
+      if (this.toolDefinitions.length > 0) {
+        console.error(`[ListTools:DEBUG] First few tools: ${this.toolDefinitions.slice(0, 3).map(t => t.name).join(', ')}`);
+      }
+      
+      const response = {
+        tools: this.toolDefinitions
+      };
+      
+      console.error(`[ListTools:DEBUG] Returning ${this.toolDefinitions.length} registered tools`);
+      return response;
+    });
+    
+    console.error('[Server:DEBUG] Centralized tool handlers set up');
   }
   
   /**
@@ -138,9 +194,34 @@ export class WordPressMcpServer {
   registerTools() {
     console.error('[Server] Registering tools');
     
+    // Create a proxy for the server that forwards all method calls to the original server
+    // and adds our custom methods
+    const serverProxy = new Proxy(this.server, {
+      get: (target, prop) => {
+        // Add our custom methods
+        if (prop === 'registerToolDefinition') {
+          return (toolDefinition) => this.registerToolDefinition(toolDefinition);
+        }
+        if (prop === 'registerToolDefinitions') {
+          return (toolDefinitions) => this.registerToolDefinitions(toolDefinitions);
+        }
+        
+        // Forward all other properties to the original server
+        const value = target[prop];
+        if (typeof value === 'function') {
+          // Bind methods to the original server
+          return value.bind(target);
+        }
+        return value;
+      }
+    });
+    
+    console.error('[Server:DEBUG] Created server proxy with custom methods');
+    console.error('[Server:DEBUG] Server proxy has setRequestHandler:', typeof serverProxy.setRequestHandler === 'function');
+    
     // Register test tools
     const testToolHandlers = {};
-    registerTestTools(this.server, {
+    registerTestTools(serverProxy, {
       registerToolHandler: (name, handler) => {
         testToolHandlers[name] = handler;
         this.registerToolHandler(name, handler);
@@ -148,7 +229,7 @@ export class WordPressMcpServer {
     });
     
     // Register site management tools
-    const siteManager = registerSiteTools(this.server, {
+    const siteManager = registerSiteTools(serverProxy, {
       configPath: this.configPath,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -156,7 +237,7 @@ export class WordPressMcpServer {
     });
     
     // Register post management tools
-    registerPostTools(this.server, {
+    registerPostTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -164,7 +245,7 @@ export class WordPressMcpServer {
     });
     
     // Register page management tools
-    registerPageTools(this.server, {
+    registerPageTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -172,7 +253,7 @@ export class WordPressMcpServer {
     });
     
     // Register media management tools
-    registerMediaTools(this.server, {
+    registerMediaTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -180,7 +261,7 @@ export class WordPressMcpServer {
     });
     
     // Register user management tools
-    registerUserTools(this.server, {
+    registerUserTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -188,7 +269,7 @@ export class WordPressMcpServer {
     });
     
     // Register role management tools
-    registerRoleTools(this.server, {
+    registerRoleTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -196,7 +277,7 @@ export class WordPressMcpServer {
     });
     
     // Register taxonomy management tools
-    registerTaxonomyTools(this.server, {
+    registerTaxonomyTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -204,7 +285,7 @@ export class WordPressMcpServer {
     });
     
     // Register custom post types management tools
-    registerCustomPostTypesTools(this.server, {
+    registerCustomPostTypesTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -212,7 +293,7 @@ export class WordPressMcpServer {
     });
     
     // Register plugin management tools
-    registerPluginTools(this.server, {
+    registerPluginTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);
@@ -220,7 +301,7 @@ export class WordPressMcpServer {
     });
     
     // Register theme management tools
-    registerThemeTools(this.server, {
+    registerThemeTools(serverProxy, {
       siteManager,
       registerToolHandler: (name, handler) => {
         this.registerToolHandler(name, handler);

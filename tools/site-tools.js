@@ -204,10 +204,24 @@ export function registerSiteTools(server, options) {
     }
   ];
   
-  // Register the ListToolsRequestSchema handler
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools };
-  });
+  // Register tool definitions with the server
+  console.error('[SiteTools:DEBUG] Checking for centralized registration method');
+  console.error('[SiteTools:DEBUG] server.registerToolDefinitions exists:', typeof server.registerToolDefinitions === 'function');
+  
+  if (typeof server.registerToolDefinitions === 'function') {
+    // Use the new centralized registration method if available
+    console.error('[SiteTools:DEBUG] Using centralized registration method');
+    console.error('[SiteTools:DEBUG] Registering tools:', tools.map(t => t.name).join(', '));
+    server.registerToolDefinitions(tools);
+    console.error('[ListTools] Site tools registered using centralized method:', tools.map(t => t.name));
+  } else {
+    // Fall back to the old method for backward compatibility
+    console.error('[SiteTools:DEBUG] Falling back to legacy registration method');
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      console.error('[SiteTools:DEBUG] Legacy ListToolsRequestSchema handler called');
+      return { tools };
+    });
+  }
   
   // Filter out credentials from site objects
   const filterCredentials = (site, includeCredentials = false) => {

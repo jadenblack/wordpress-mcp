@@ -214,27 +214,40 @@ export function registerUserTools(server, options) {
     }
   ];
   
-  // Register the tools with the server
-  server.setRequestHandler(ListToolsRequestSchema, async (request) => {
-    try {
-      // Get existing tools
-      let response;
-      if (typeof request.next === 'function') {
-        response = await request.next();
-      } else {
-        // If request.next is not available, create a default response
-        response = { tools: [] };
+  // Register tool definitions with the server
+  console.error('[UserTools:DEBUG] Checking for centralized registration method');
+  console.error('[UserTools:DEBUG] server.registerToolDefinitions exists:', typeof server.registerToolDefinitions === 'function');
+  
+  if (typeof server.registerToolDefinitions === 'function') {
+    // Use the new centralized registration method if available
+    console.error('[UserTools:DEBUG] Using centralized registration method');
+    console.error('[UserTools:DEBUG] Registering tools:', tools.map(t => t.name).join(', '));
+    server.registerToolDefinitions(tools);
+    console.error('[ListTools] User tools registered using centralized method:', tools.map(t => t.name));
+  } else {
+    // Fall back to the old method for backward compatibility
+    console.error('[UserTools:DEBUG] Falling back to legacy registration method');
+    server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+      try {
+        // Get existing tools
+        let response;
+        if (typeof request.next === 'function') {
+          response = await request.next();
+        } else {
+          // If request.next is not available, create a default response
+          response = { tools: [] };
+        }
+        
+        // Add our tools
+        response.tools = [...(response.tools || []), ...tools];
+        
+        return response;
+      } catch (error) {
+        console.error('[ListTools] Error:', error);
+        return { tools };
       }
-      
-      // Add our tools
-      response.tools = [...(response.tools || []), ...tools];
-      
-      return response;
-    } catch (error) {
-      console.error('[ListTools] Error:', error);
-      return { tools };
-    }
-  });
+    });
+  }
   
   // Register individual tool handlers
   if (registerToolHandler) {

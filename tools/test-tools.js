@@ -41,10 +41,24 @@ export function registerTestTools(server, options = {}) {
     }
   ];
   
-  // Register the ListToolsRequestSchema handler
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools };
-  });
+  // Register tool definitions with the server
+  console.error('[TestTools:DEBUG] Checking for centralized registration method');
+  console.error('[TestTools:DEBUG] server.registerToolDefinitions exists:', typeof server.registerToolDefinitions === 'function');
+  
+  if (typeof server.registerToolDefinitions === 'function') {
+    // Use the new centralized registration method if available
+    console.error('[TestTools:DEBUG] Using centralized registration method');
+    console.error('[TestTools:DEBUG] Registering tools:', tools.map(t => t.name).join(', '));
+    server.registerToolDefinitions(tools);
+    console.error('[ListTools] Test tools registered using centralized method:', tools.map(t => t.name));
+  } else {
+    // Fall back to the old method for backward compatibility
+    console.error('[TestTools:DEBUG] Falling back to legacy registration method');
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      console.error('[TestTools:DEBUG] Legacy ListToolsRequestSchema handler called');
+      return { tools };
+    });
+  }
   
   // Register individual tool handlers
   if (registerToolHandler) {

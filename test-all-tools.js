@@ -384,6 +384,8 @@ async function testPostManagement(client) {
   // Test list_posts tool availability
   await runTest('list_posts_availability', async () => {
     const tools = await client.listTools();
+    console.log('[DEBUG] All tools:', tools.tools.map(t => t.name));
+    
     const postTools = tools.tools.filter(tool => 
       tool.name === 'list_posts' || 
       tool.name === 'get_post' || 
@@ -392,8 +394,10 @@ async function testPostManagement(client) {
       tool.name === 'delete_post'
     );
     
+    console.log('[DEBUG] Post tools:', postTools.map(t => t.name));
+    
     if (postTools.length < 5) {
-      throw new Error('Not all post management tools are available');
+      throw new Error(`Not all post management tools are available. Found: ${postTools.map(t => t.name).join(', ')}`);
     }
     
     // Verify input schemas

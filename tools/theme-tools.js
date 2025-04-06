@@ -167,27 +167,49 @@ export function registerThemeTools(server, options) {
     }
   ];
   
-  // Register the tools with the server
-  server.setRequestHandler(ListToolsRequestSchema, async (request) => {
-    try {
-      // Get existing tools
-      let response;
-      if (typeof request.next === 'function') {
-        response = await request.next();
-      } else {
-        // If request.next is not available, create a default response
-        response = { tools: [] };
+  // Register tool definitions with the server
+  console.error('[ThemeTools:DEBUG] Checking for centralized registration method');
+  console.error('[ThemeTools:DEBUG] server.registerToolDefinitions exists:', typeof server.registerToolDefinitions === 'function');
+  console.error('[ThemeTools:DEBUG] server object keys:', Object.keys(server));
+  
+  if (typeof server.registerToolDefinitions === 'function') {
+    // Use the new centralized registration method if available
+    console.error('[ThemeTools:DEBUG] Using centralized registration method');
+    console.error('[ThemeTools:DEBUG] Registering tools:', tools.map(t => t.name).join(', '));
+    server.registerToolDefinitions(tools);
+    console.error('[ListTools] Theme tools registered using centralized method:', tools.map(t => t.name));
+  } else {
+    // Fall back to the old method for backward compatibility
+    console.error('[ThemeTools:DEBUG] Falling back to legacy registration method');
+    server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+      console.error('[ThemeTools:DEBUG] Legacy ListToolsRequestSchema handler called');
+      try {
+        // Get existing tools
+        let response;
+        if (typeof request.next === 'function') {
+          console.error('[ThemeTools:DEBUG] Calling request.next()');
+          response = await request.next();
+          console.error('[ThemeTools:DEBUG] request.next() returned:', JSON.stringify(response));
+        } else {
+          // If request.next is not available, create a default response
+          console.error('[ThemeTools:DEBUG] request.next not available, creating default response');
+          response = { tools: [] };
+        }
+        
+        // Add our tools
+        console.error('[ThemeTools:DEBUG] Adding theme tools to response');
+        response.tools = [...(response.tools || []), ...tools];
+        
+        console.error('[ListTools] Theme tools registered using legacy method:', tools.map(t => t.name));
+        
+        return response;
+      } catch (error) {
+        console.error('[ListTools] Error:', error);
+        console.error('[ThemeTools:DEBUG] Error in legacy handler:', error);
+        return { tools };
       }
-      
-      // Add our tools
-      response.tools = [...(response.tools || []), ...tools];
-      
-      return response;
-    } catch (error) {
-      console.error('[ListTools] Error:', error);
-      return { tools };
-    }
-  });
+    });
+  }
   
   // Handle tool calls
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
