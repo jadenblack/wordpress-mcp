@@ -31,6 +31,10 @@ A Model Context Protocol (MCP) server for interacting with WordPress sites via t
       - [With a Custom Configuration File](#with-a-custom-configuration-file)
     - [Adding a WordPress Site](#adding-a-wordpress-site)
     - [Tool Categories](#tool-categories)
+  - [Cline Integration](#cline-integration)
+    - [Configuration for Cline](#configuration-for-cline)
+    - [Using with Cline](#using-with-cline)
+    - [Troubleshooting Cline Integration](#troubleshooting-cline-integration)
   - [API Reference](#api-reference)
     - [Site Management Tools](#site-management-tools)
     - [Content Management Tools](#content-management-tools)
@@ -58,6 +62,9 @@ A Model Context Protocol (MCP) server for interacting with WordPress sites via t
     - [Project Structure](#project-structure)
     - [Adding New Tools](#adding-new-tools)
     - [Testing](#testing)
+      - [Comprehensive Testing](#comprehensive-testing)
+      - [Feature-Specific Testing](#feature-specific-testing)
+      - [SSE Transport Testing](#sse-transport-testing)
     - [Contributing](#contributing)
   - [License](#license)
 
@@ -269,6 +276,86 @@ The WordPress MCP Server provides tools in the following categories:
 - **Custom Post Types**: Tools for managing custom post types
 - **Plugin Management**: Tools for managing plugins
 - **Theme Management**: Tools for managing themes
+
+## Cline Integration
+
+The WordPress MCP Server can be integrated with Cline, an AI assistant that can use MCP servers to interact with external systems. This allows Cline to manage WordPress sites on your behalf.
+
+### Configuration for Cline
+
+To configure Cline to use the WordPress MCP Server:
+
+1. For stdio transport (local use only):
+   ```json
+   {
+     "mcpServers": {
+       "wordpress": {
+         "command": "node",
+         "args": ["/path/to/wordpress-mcp/index.js"],
+         "env": {},
+         "disabled": false,
+         "autoApprove": []
+       }
+     }
+   }
+   ```
+
+2. For SSE transport (remote access):
+   ```json
+   {
+     "mcpServers": {
+       "wordpress": {
+         "autoApprove": [],
+         "disabled": false,
+         "timeout": 60,
+         "url": "http://localhost:3000/sse",
+         "transportType": "sse"
+       }
+     }
+   }
+   ```
+
+Add this configuration to:
+- VS Code: `~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json`
+- Claude Desktop: `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+### Using with Cline
+
+Once configured, you can ask Cline to interact with your WordPress sites:
+
+- "List all my WordPress sites"
+- "Create a new post on my WordPress site"
+- "Install and activate the Yoast SEO plugin on my site"
+- "Update the Twenty Twenty-Three theme on my WordPress site"
+
+Cline will use the WordPress MCP Server to perform these operations on your behalf.
+
+### Troubleshooting Cline Integration
+
+If you encounter issues with Cline integration:
+
+1. **Session ID Issues**: Ensure your SSE implementation uses the session ID from SSEServerTransport:
+   ```javascript
+   const transport = new SSEServerTransport('/message', res);
+   const sessionId = transport.sessionId;
+   ```
+
+2. **Body Parsing Problems**: Make sure the `/message` endpoint doesn't use body-parser middleware:
+   ```javascript
+   app.use((req, res, next) => {
+     if (req.path !== '/message') {
+       bodyParser.json()(req, res, next);
+     } else {
+       next();
+     }
+   });
+   ```
+
+3. **Connection Timeout**: If Cline reports connection timeouts, increase the timeout value in your server configuration and in the Cline MCP settings.
+
+4. **Tool Not Found**: Verify that the tool is properly registered in your server code.
+
+For more detailed troubleshooting, see the [TRANSPORTS.md](TRANSPORTS.md) file.
 
 ## API Reference
 
@@ -566,7 +653,27 @@ export function registerExampleTools(server, options = {}) {
 
 The project includes comprehensive testing tools for various components. For detailed testing information, please refer to the [Testing Guide](TESTING.md).
 
-Quick testing commands:
+#### Comprehensive Testing
+
+The `test-all-tools.js` script provides a comprehensive test of all MCP server tools:
+
+```bash
+# Test all tool categories
+node test-all-tools.js
+
+# Test specific categories
+node test-all-tools.js --category=site,post,user
+
+# Test with verbose logging
+node test-all-tools.js --verbose
+
+# Show help
+node test-all-tools.js --help
+```
+
+This script systematically tests all tool categories, verifies both success and error handling, and provides detailed reporting of test results.
+
+#### Feature-Specific Testing
 
 ```bash
 # Run basic tests
@@ -578,8 +685,18 @@ node test-plugin-tools.js
 # Run theme management tests
 node test-theme-tools.js
 
+# Run site management tests
+node test-site-tools.js
+```
+
+#### SSE Transport Testing
+
+```bash
 # Test SSE transport
 ./test-sse.sh
+
+# Debug SSE issues
+node debug-sse.js
 ```
 
 The SSE transport can be tested using the provided `test-sse.sh` script, which automates the process of starting the server in SSE mode and running test clients against it. This is particularly useful for verifying that the server can be accessed remotely via HTTP.
